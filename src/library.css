@@ -1,0 +1,201 @@
+/* LuaTools Tools - library window. Injected into the main Steam window by library.js.
+   The pill colours are the plugin's own (light purple), so they look the same with any theme. */
+:root {
+  --ltt-pill: linear-gradient(180deg, #d9c8f7, #a98ee0);
+  --ltt-pill-edge: inset 0 1px 0 rgb(255 255 255 / 0.35);
+  --ltt-pill-text: #24173d;
+}
+
+/* game page: Steam's own "From your Steam Family library" row, shown when the game is filed under account 0,
+   becomes the pill (library.js adds .ltt-shared) */
+.SharedLibrary.ltt-shared { font-size: 0 !important; line-height: 0; color: transparent !important; display: flex; align-items: center; }
+.SharedLibrary.ltt-shared > * { display: none !important; }
+.SharedLibrary.ltt-shared::before {
+  content: "ADDED VIA LUATOOLS"; display: inline-block; padding: 4px 12px; border-radius: 999px;
+  background: var(--ltt-pill); box-shadow: var(--ltt-pill-edge), 0 0 10px rgb(190 160 240 / 0.25);
+  color: var(--ltt-pill-text); font-size: 11px; font-weight: 700; letter-spacing: .08em; line-height: 16px; text-shadow: none;
+}
+
+/* game page: the same pill in a row library.js adds when Steam draws no row of its own.
+   Centred under the Play button (--ltt-play: its measured width, 164px in Steam's default look). */
+.ltt-row { display: flex; align-items: center; padding: 4px 20px 12px 0; }
+.ltt-pill {
+  display: inline-block; box-sizing: border-box; min-width: var(--ltt-play, 164px); padding: 4px 12px; border-radius: 999px; text-align: center; white-space: nowrap;
+  background: var(--ltt-pill); box-shadow: var(--ltt-pill-edge), 0 0 10px rgb(190 160 240 / 0.25);
+  color: var(--ltt-pill-text); font-size: 11px; font-weight: 700; letter-spacing: .08em; line-height: 16px; text-shadow: none;
+}
+
+/* on LuaTools pages Steam's own row is hidden so the pill and the tools share one line (library.js tagPlayBar) */
+.SharedLibrary[data-ltt-replaced] { display: none !important; }
+
+/* game page: REMOVE DRM and APPLY / REMOVE GOLDBERG, right of the Play button column, on the pill's line */
+.ltt-row { position: relative; min-height: 24px; }
+.ltt-tools { position: absolute; left: calc(var(--ltt-play, 164px) + 7px); right: 20px; top: 4px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ltt-tools[hidden] { display: none; }
+/* games not added with LuaTools: no pill, and only UNLOCK DLCS, ONLINE FIX and FIXES (library.js tagPlayBar, syncTools) */
+.ltt-row[hidden] { display: none; }
+.ltt-row[data-plain] > .ltt-pill { visibility: hidden; }
+.ltt-row[data-plain] .ltt-tools > :not(.ltt-dlc-btn):not(.ltt-fix-btn):not(.ltt-fixes-btn) { display: none !important; }
+/* there they start at the Play button's left edge, in the pill's place (user's request 2026-11-26) */
+.ltt-row[data-plain] .ltt-tools { left: 0; justify-content: flex-start; }
+/* UNLOCK DLCS: filled while Lua DLC or SmokeAPI is on, or its menu is open */
+.ltt-dlc-btn[data-on] { background: var(--ltt-pill); color: var(--ltt-pill-text); box-shadow: var(--ltt-pill-edge); }
+.ltt-tool-btn {
+  appearance: none; flex: none; height: 24px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+  border: 1px solid #a98ee0; background: rgb(169 142 224 / 0.14); color: #d9c8f7;
+  font-family: inherit; font-size: 11px; font-weight: 700; letter-spacing: .08em; line-height: 22px; text-shadow: none;
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+.ltt-tool-btn:hover:not(:disabled), .ltt-tool-btn:focus-visible {
+  background: var(--ltt-pill); color: var(--ltt-pill-text); box-shadow: var(--ltt-pill-edge), 0 0 10px rgb(190 160 240 / 0.3); outline: none;
+}
+.ltt-tool-btn:disabled { cursor: progress; opacity: .65; }
+.ltt-tool-btn[hidden] { display: none; }
+/* lua.tools fixes panel: a full-width line under the pill and tools (FIXES button) */
+.ltt-row { flex-wrap: wrap; }
+.ltt-fixes { flex: 0 0 100%; box-sizing: border-box; margin-top: 12px; padding: 10px 12px; border-radius: 6px;
+  border: 1px solid rgb(169 142 224 / 0.45); background: rgb(20 16 32 / 0.72); color: #d6cfe6; font-size: 12px; }
+.ltt-fixes-head { display: flex; gap: 12px; align-items: baseline; margin-bottom: 6px; color: #d9c8f7; letter-spacing: .04em; }
+.ltt-fixes-note { color: #a79fbb; }
+.ltt-fix { padding: 8px 0; border-top: 1px solid rgb(169 142 224 / 0.18); }
+.ltt-fix:first-of-type { border-top: none; }
+.ltt-fix-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ltt-fix-tag { --tag: #a98ee0; padding: 1px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .05em;
+  color: #fff; background: color-mix(in srgb, var(--tag) 55%, transparent); border: 1px solid var(--tag); }
+.ltt-fix-title { font-weight: 600; color: #eee8f8; }
+.ltt-fix-date { color: #8f88a3; }
+.ltt-fix-applied { color: #c9b6f5; font-weight: 700; font-size: 10px; letter-spacing: .08em; }
+.ltt-fix-action { margin-left: auto; height: 22px; line-height: 20px; }
+.ltt-fix-desc { margin-top: 4px; color: #a79fbb; line-height: 1.4; }
+/* Online fix: filled while it's on */
+.ltt-fixes-btn[data-on],
+.ltt-fix-btn[data-on] { background: var(--ltt-pill); color: var(--ltt-pill-text); box-shadow: var(--ltt-pill-edge); }
+/* Remove from LuaTools: red while it waits for the confirming click */
+.ltt-lua-btn[data-armed] { border-color: #e07a70; background: rgb(224 122 112 / 0.2); color: #ffc4bd; }
+.ltt-lua-btn[data-armed]:hover:not(:disabled) { background: linear-gradient(180deg, #f2a39a, #d9685d); color: #2b0f0c; }
+/* the message line: its own full-width line under the tools row and the FIXES panel, above Steam's Store Page/DLC bar */
+.ltt-tool-msg { flex: 0 0 100%; box-sizing: border-box; margin-top: 10px; padding: 0 2px; overflow-wrap: anywhere;
+  font-size: 12px; line-height: 16px; color: #b9b2c9; }
+.ltt-tool-msg[hidden] { display: none; }
+.ltt-tool-msg[data-kind="ok"] { color: #c9b6f5; }
+.ltt-tool-msg[data-kind="err"] { color: #ff9a8f; }
+/* after a game update undid Goldberg / SmokeAPI / a fix: its own full-width line with REAPPLY and DISMISS */
+.ltt-undone { flex: 0 0 100%; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin-top: 10px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgb(255 193 7 / 0.45);
+  background: rgb(255 193 7 / 0.08); font-size: 12px; line-height: 16px; color: #ffd978; }
+.ltt-undone[hidden] { display: none; }
+.ltt-undone-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ltt-undone .ltt-undone-btn { background: var(--ltt-pill); color: var(--ltt-pill-text); box-shadow: var(--ltt-pill-edge); }
+
+/* game page: LuaTools games can't be reviewed, so the "would you recommend" box is hidden */
+.AppDetailsMain [data-ltt-hide] { display: none !important; }
+
+/* home cards: the size and place of Steam's "New to Library" banner, sticking out a little above the card,
+   and under that banner when there is one */
+.ltt-card {
+  position: absolute; z-index: 5; top: -2px; left: 50%; translate: -50% 0; pointer-events: none;
+  padding: 2px 12px; border-radius: 999px; white-space: nowrap;
+  background: var(--ltt-pill); box-shadow: var(--ltt-pill-edge), 0 1px 8px rgb(0 0 0 / 0.45);
+  color: var(--ltt-pill-text); font-size: 10px; font-weight: 700; letter-spacing: .5px; line-height: 20px; text-shadow: none;
+}
+.ltt-card[data-under-banner] { top: 26px; }
+/* on hover and focus it comes forward like the banner does (Steam: z-index 20, translateZ 12px / 28px over .32s) */
+.HoversEnabled > .ltt-card { z-index: 20; transition: transform .32s cubic-bezier(0, .73, .48, 1); }
+.HoversEnabled:hover > .ltt-card { transform: translateZ(12px); }
+.HoversEnabled > :focus ~ .ltt-card { transform: translateZ(28px); }
+
+/* left game list: a small pill in the empty status slot left of the icon */
+.GameListEntryContainer[data-ltt] > .StatusIcon { position: relative; }
+.GameListEntryContainer[data-ltt] > .StatusIcon::before {
+  content: ""; position: absolute; left: 2px; top: 5px; width: 12px; height: 6px; border-radius: 999px;
+  background: var(--ltt-pill); box-shadow: var(--ltt-pill-edge), 0 0 6px rgb(190 160 240 / 0.35);
+}
+/* when Steam shows an icon in that slot (LuaTools games often show "Steam Cloud Out of Date", having no real license),
+   the pill gives way and the cloud warning turns purple instead of yellow; real games keep Steam's colours */
+.GameListEntryContainer[data-ltt] > .StatusIcon:not(:empty)::before { display: none; }
+.GameListEntryContainer[data-ltt].CloudError > .StatusIcon svg { color: #bfa6f0 !important; }
+.GameListEntryContainer[data-ltt].CloudError > .StatusIcon svg path[fill="#FFC82C"] { fill: #a98ee0 !important; }
+.GameListEntryContainer[data-ltt].CloudError .DownloadProgress { color: #c3aef0 !important; }
+
+/* UNLOCK DLCS menu (library.js openDlcMenu): in the window's body, placed under the button */
+.ltt-menu {
+  position: fixed; z-index: 10000; display: flex; flex-direction: column; gap: 2px; width: 300px; padding: 6px;
+  border-radius: 8px; border: 1px solid rgb(169 142 224 / 0.55); background: rgb(24 19 38 / 0.97);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.55), 0 0 12px rgb(190 160 240 / 0.15);
+}
+.ltt-menu-item {
+  appearance: none; display: block; width: 100%; padding: 8px 14px; border: none; border-radius: 999px; cursor: pointer;
+  background: transparent; color: #eee8f8; font-family: inherit; text-align: left;
+}
+.ltt-menu-item:hover:not(:disabled), .ltt-menu-item:focus-visible { background: rgb(169 142 224 / 0.2); outline: none; }
+.ltt-menu-item:disabled { cursor: progress; opacity: .6; }
+.ltt-menu-head { display: flex; align-items: center; gap: 8px; }
+.ltt-menu-label { font-size: 13px; font-weight: 700; letter-spacing: .04em; }
+.ltt-menu-on { padding: 0 7px; border-radius: 999px; background: var(--ltt-pill); color: var(--ltt-pill-text);
+  font-size: 10px; font-weight: 700; letter-spacing: .08em; line-height: 16px; }
+.ltt-menu-desc { margin-top: 3px; color: #a79fbb; font-size: 11px; line-height: 1.35; }
+
+/* Lua DLC: LuaTools' "Select Download Source" popup, in LuaTools' default colours so it looks like the store one */
+.ltt-lt-overlay {
+  position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center;
+  background: rgb(0 0 0 / 0.8); backdrop-filter: blur(12px);
+}
+.ltt-lt-modal {
+  width: 520px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 28px 32px; border-radius: 16px;
+  background: linear-gradient(135deg, #1b2838 0%, #2a475e 100%); color: #fff; border: 1px solid #66c0f4;
+  box-shadow: 0 24px 80px rgba(0,0,0,.65), 0 0 0 1px rgba(102,192,244,0.3); animation: ltt-lt-up .12s ease-out;
+}
+@keyframes ltt-lt-up { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ltt-lt-title { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; font-size: 20px; font-weight: 600; color: #fff; }
+.ltt-lt-title-icon { display: flex; color: #66c0f4; }
+.ltt-lt-list { margin-bottom: 16px; }
+.ltt-lt-list:empty { margin-bottom: 0; }
+.ltt-lt-item {
+  display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; margin-bottom: 8px;
+  background: rgba(102,192,244,0.1); border: 1px solid rgba(102,192,244,0.3); border-radius: 6px; transition: all .15s;
+}
+.ltt-lt-item[data-clickable] { cursor: pointer; }
+.ltt-lt-item[data-clickable]:hover { border-color: #66c0f4; }
+.ltt-lt-name { font-size: 14px; font-weight: 500; color: #c7d5e0; }
+.ltt-lt-badge { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.ltt-lt-icon { display: flex; }
+.ltt-lt-status { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px;
+  font-size: 14px; line-height: 1.4; color: #c7d5e0; text-align: center; }
+.ltt-lt-status:empty { display: none; }
+.ltt-lt-spin { flex: none; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent; animation: ltt-lt-spin 1s linear infinite; }
+@keyframes ltt-lt-spin { to { transform: rotate(360deg); } }
+.ltt-lt-progress { position: relative; height: 20px; margin-top: 12px; overflow: hidden; border-radius: 4px;
+  background: rgba(0,0,0,0.3); border: 1px solid #66c0f4; }
+.ltt-lt-bar { height: 100%; width: 0%; background: linear-gradient(135deg, #66c0f4 0%, #a4d7f5 100%);
+  transition: width .3s ease; box-shadow: 0 0 10px rgba(102,192,244,0.4); }
+.ltt-lt-bar[data-indeterminate] { opacity: .6; }
+.ltt-lt-percent { margin-top: 8px; font-size: 12px; color: #c7d5e0; }
+.ltt-lt-note { margin-top: 14px; padding: 8px 12px; border-radius: 6px; font-size: 13px; line-height: 1.4;
+  color: #d9c8f7; background: rgb(169 142 224 / 0.14); border: 1px solid rgb(169 142 224 / 0.45); }
+.ltt-lt-note[hidden] { display: none; }
+.ltt-lt-note[data-err] { color: #ffc4bd; background: rgb(224 122 112 / 0.15); border-color: #e07a70; }
+.ltt-lt-buttons { display: flex; justify-content: center; gap: 8px; margin-top: 20px; }
+.ltt-lt-btn {
+  appearance: none; padding: 12px 24px; border-radius: 999px; cursor: pointer; font-family: inherit;
+  background: #2a475e; border: 2px solid rgba(102,192,244,0.5); color: #fff; font-size: 15px; font-weight: 600;
+  letter-spacing: .3px; box-shadow: 0 2px 8px rgba(102,192,244,0.4); transition: all .3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.ltt-lt-btn:hover:not(:disabled) { background: rgba(68, 112, 153, 0.86); transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(102,192,244,0.6); border-color: rgba(102,192,244,0.8); }
+.ltt-lt-btn:disabled { cursor: progress; opacity: .6; }
+
+/* Library Filters: the search box's "LuaTools games x" tag takes the "Search by type" prompt's place, as Steam's own
+   tags do (library.js tagSearchBox) */
+.SearchFilterInput:has(> [data-ltt-tag]) > .SearchByTypePrompt { display: none !important; }
+
+/* tooltips (library.js installTooltips): the tip carries Steam's own TextToolTip class, which gives the look (dark box,
+   the theme's gradient); this is only the position and a plain fallback (:where has no weight, so Steam's class wins) */
+.ltt-tip { position: fixed; z-index: 100000; max-width: 320px; box-sizing: border-box; pointer-events: none; }
+:where(.ltt-tip) {
+  padding: 6px 12px; border-radius: 10px; background: #171d25; color: #dfe6e3; border: 1px solid rgb(232 220 192 / 0.15);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5); font-size: 13px; line-height: 18px; font-weight: 400; letter-spacing: normal; text-transform: none;
+}
+
+/* fully round buttons: themes (Vintage Fog) force a rounded-square radius on every button with !important */
+html body .ltt-tool-btn.ltt-tool-btn.ltt-tool-btn.ltt-tool-btn, html body .ltt-menu-item.ltt-menu-item.ltt-menu-item.ltt-menu-item, html body .ltt-lt-btn.ltt-lt-btn.ltt-lt-btn.ltt-lt-btn { border-radius: 999px !important; }

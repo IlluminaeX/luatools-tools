@@ -1,0 +1,12 @@
+/* LuaTools Tools - store page Play Now box (store.js). Layout only: the panel, flag and button keep Steam's classes,
+   so they look like Steam's own "in your library" box under whatever theme is active. */
+#ltt-play-now { margin: 0 0 16px !important; padding: 14px 18px !important; }
+#ltt-play-now .ltt-play-now-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+#ltt-play-now .ltt-play-now-text { display: flex; align-items: center; gap: 12px; min-width: 0; }
+#ltt-play-now .ltt-play-now-flag { position: static !important; display: inline-block; padding: 3px 10px; font-size: 11px; font-weight: 700; letter-spacing: .06em; line-height: 16px; border-radius: 999px; }
+#ltt-play-now .ltt-play-now-line { font-size: 15px; }
+#ltt-play-now .game_area_already_owned_btn { float: none !important; margin: 0 !important; flex: 0 0 auto; }
+#ltt-play-now .btnv6_lightblue_blue span { padding: 0 26px !important; line-height: 36px !important; font-size: 15px !important; }
+
+/* round buttons, like the library ones */
+#ltt-play-now .game_area_already_owned_btn a, #ltt-play-now .btnv6_lightblue_blue, #ltt-play-now .btnv6_lightblue_blue span { border-radius: 999px !important; }

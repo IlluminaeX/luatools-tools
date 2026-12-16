@@ -1,0 +1,8 @@
+{
+  "$schema": "https://raw.githubusercontent.com/SteamClientHomebrew/Millennium/main/src/sys/plugin-schema.json",
+  "name": "luatools-tools",
+  "common_name": "LuaTools Tools",
+  "description": "Marks games added with LuaTools in your library and gives them tools: a Play Now box on the store page, Remove DRM (Steamless), Apply Goldberg (gbe_fork) and Remove from LuaTools, plus a settings page for your Goldberg identity.",
+  "version": "1.0",
+  "backendType": "lua"
+}
