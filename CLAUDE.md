@@ -532,3 +532,14 @@ Not clicked: the search-box tag (needs ticking the user's filter).
   (tabindex, Enter) so the controller reaches them on web pages.
 - Checked live on a test copy in the ELDEN RING BPM store tab (button drawn, focus works). NOT clicked (it would start a real add),
   so the popup on the store page and the controller on it are untested.
+
+### Add popup and the controller on Big Picture store pages (2026-12-18, `src/addpopup.js`)
+
+- Steam's web gamepad nav (`legacyWebFocusNavController`) sends `vgp_onbuttondown` / `vgp_onbuttonup` events (`detail.button`: 1 A, 2 B,
+  9 up, 10 down, 11 left, 12 right) to the focused element; `DispatchVirtualButtonClick(button)` simulates a press (used for tests).
+  DOM focus alone doesn't move its cursor (`gpfocus` class), and `GPOnShowingModalWindow` only marks a modal, it doesn't fence the nav.
+- While the popup is open it captures those events (capture phase on `window`, plus `keydown`) and handles them itself: up/down move
+  `.ltt-sel` (and real focus) between clickable sources and Cancel/Close, A clicks, B clicks Cancel/Close (so back doesn't leave the
+  store page), left/right are swallowed. A 120 ms timer pulls focus back into the popup and strips `gpfocus` from the page behind it.
+- Checked with simulated presses against a fake LuaTools app (`window.fetch` replaced, never a real add). Not checked with a real controller.
+- Releases: v1.0, v1.1 (GitHub, zip made with `git archive`, no `.git`). Librarian Extended refuses to update a folder that has `.git`.
