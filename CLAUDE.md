@@ -1,5 +1,11 @@
 # LuaTools Tools: notes for working on this plugin
 
+**Where things live (since 2026-12-18, user's request):** development happens in `C:\Claude Code\Millenium\Plugins\LuaTools Tools` (this folder: git repo, `backups/`, `src/`). Steam loads the plugin from
+`C:\Program Files (x86)\Steam\millennium\plugins\luatools-tools` (the LIVE folder). `node build.mjs` builds and then copies `.millennium`, `backend` and `plugin.json` to the live folder
+(`LTT_NO_DEPLOY=1` skips, `LTT_LIVE` changes the target). Edit and commit only here; never edit the live copy. The live folder still holds an old `.git`, `src` and `backups`
+from before the move: with Steam closed it can be cleaned to just those three items, so Librarian Extended can update it (it refuses a folder with `.git`). Paths below written as
+`../../themes/...`, `../../crashes/` are relative to the LIVE folder (`Steam\millennium\plugins\luatools-tools`) and the data folder is `Steam\millennium\plugins\luatools-tools-tools`.
+
 A Millennium plugin for the Steam client (Windows) that marks games added with **LuaTools** (another Millennium
 plugin, folder name `luatools`) and gives them a Play Now box on their store page. It was split out of the
 **Vintage Fog** theme (`../../themes/Vintage Fog/`) on 2026-11-20. Before that, this code lived in the theme's

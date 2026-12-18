@@ -84,3 +84,11 @@ fs.mkdirSync(dist, { recursive: true });
 fs.writeFileSync(path.join(dist, "index.js"), wrap(true, frontend));
 fs.writeFileSync(path.join(dist, "webkit.js"), wrap(false, webkit));
 console.log("built", path.join(dist, "index.js"), "and webkit.js");
+
+// Development lives in this folder; Steam loads the plugin from its own plugins folder. After building, the files the plugin
+// needs at run time (Dist, backend, plugin.json) are copied there. LTT_LIVE overrides the destination, LTT_NO_DEPLOY=1 skips it.
+const live = process.env.LTT_LIVE || "C:\\Program Files (x86)\\Steam\\millennium\\plugins\\luatools-tools";
+if (process.env.LTT_NO_DEPLOY !== "1" && path.resolve(live) !== path.resolve(here) && fs.existsSync(live)) {
+  for (const item of [".millennium", "backend", "plugin.json"]) fs.cpSync(path.join(here, item), path.join(live, item), { recursive: true, force: true });
+  console.log("deployed to", live);
+}
