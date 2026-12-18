@@ -1757,6 +1757,8 @@ const BIGPICTURE_CSS = `
 .ltt-bp-fixes .ltt-fixes-note, .ltt-bp-msg { font-size: 14px; opacity: .85; overflow-wrap: anywhere; }
 .ltt-bp-msg[data-kind="ok"] { color: #c9b6f5; }
 .ltt-bp-msg[data-kind="err"] { color: #ff9a8f; }
+[data-ltt-tile] { position: relative; }
+[data-ltt-tile] > .ltt-card { padding: 3px 16px; font-size: 14px; line-height: 22px; }
 `;
 
 function startBigPicture(win) {
@@ -2055,6 +2057,45 @@ function startBigPicture(win) {
     if (!gHost?.isConnected || ar.nextElementSibling !== gHost || String(detailsOf(ar)?.unAppID) !== gLatest?.appid) scheduleGame();
   }
 
+  // library tiles (home, game lists): the same "LUATOOLS" pill the desktop cards get (library.js tagCards). Big Picture's
+  // tiles use the same LibraryItemBox class; their parent isn't positioned, so it gets data-ltt-tile (BIGPICTURE_CSS)
+  let tileTimer = null, tileLast = 0;
+  function tagTiles() {
+    tileTimer = null;
+    tileLast = Date.now();
+    try {
+      doc.querySelectorAll(S(".LibraryItemBox")).forEach((box) => {
+        const parent = box.parentElement;
+        if (!parent) return;
+        const wanted = luaToolsById(appidOf(box, 12));
+        let pill = parent.querySelector(":scope > .ltt-card");
+        if (wanted && !pill) {
+          pill = doc.createElement("span");
+          pill.className = "ltt-card";
+          pill.textContent = "LUATOOLS";
+          parent.appendChild(pill);
+          parent.setAttribute("data-ltt-tile", "");
+        } else if (!wanted && pill) {
+          pill.remove();
+          pill = null;
+          parent.removeAttribute("data-ltt-tile");
+        }
+        if (pill) {
+          const wide = hasSteamClass(box, "Landscape");
+          pill.toggleAttribute("data-wide", wide);
+          pill.toggleAttribute("data-under-banner", !wide && !!parent.querySelector(S(":scope > .AppPortraitBannerContainer")));
+        }
+      });
+    } catch (e) { console.warn("[LuaTools Tools] Big Picture tiles:", e); }
+  }
+  // on every DOM change, at most every 250 ms (tiles are recycled while scrolling)
+  function scheduleTiles() {
+    if (tileTimer) return;
+    tileTimer = setTimeout(tagTiles, Math.max(0, 250 - (Date.now() - tileLast)));
+  }
+  const onAnswer = () => scheduleTiles(); // a license answer arrived
+  listeners.add(onAnswer);
+
   (function start() {
     if (!doc.body || !doc.head) return setTimeout(start, 300);
     gStyle = doc.createElement("style");
@@ -2065,16 +2106,22 @@ function startBigPicture(win) {
     observer = new win.MutationObserver(() => {
       if (!host?.isConnected || sig !== String(filterWanted())) schedule();
       gameCheck();
+      scheduleTiles();
     });
     observer.observe(doc.body, { childList: true, subtree: true });
     schedule();
     scheduleGame();
+    scheduleTiles();
   })();
 
   return function stop() {
     observer?.disconnect();
     clearTimeout(timer);
     clearTimeout(gTimer);
+    clearTimeout(tileTimer);
+    listeners.delete(onAnswer);
+    doc.querySelectorAll(".ltt-card").forEach((p) => p.remove());
+    doc.querySelectorAll("[data-ltt-tile]").forEach((e) => e.removeAttribute("data-ltt-tile"));
     unmount();
     gameUnmount();
     gStyle?.remove();
