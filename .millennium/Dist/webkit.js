@@ -6,7 +6,7 @@ let PluginEntryPointMain = function () {
   return (function (exports) {
     "use strict";
 
-const STORE_CSS = "/* LuaTools Tools - store page Play Now box (store.js). Layout only: the panel, flag and button keep Steam's classes,\n   so they look like Steam's own \"in your library\" box under whatever theme is active. */\n#ltt-play-now { margin: 0 0 16px !important; padding: 14px 18px !important; }\n#ltt-play-now .ltt-play-now-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }\n#ltt-play-now .ltt-play-now-text { display: flex; align-items: center; gap: 12px; min-width: 0; }\n#ltt-play-now .ltt-play-now-flag { position: static !important; display: inline-block; padding: 3px 10px; font-size: 11px; font-weight: 700; letter-spacing: .06em; line-height: 16px; border-radius: var(--vf-btn-radius-sm, 5px); }\n#ltt-play-now .ltt-play-now-line { font-size: 15px; }\n#ltt-play-now .game_area_already_owned_btn { float: none !important; margin: 0 !important; flex: 0 0 auto; }\n#ltt-play-now .btnv6_lightblue_blue span { padding: 0 26px !important; line-height: 36px !important; font-size: 15px !important; }\n\n/* round buttons, like the library ones */\n#ltt-play-now .game_area_already_owned_btn a, #ltt-play-now .btnv6_lightblue_blue, #ltt-play-now .btnv6_lightblue_blue span { border-radius: var(--vf-btn-radius, 8px) !important; }\n\n/* Big Picture: ADD VIA LUATOOLS at the top right of the store page, no box of its own (store.js bigPictureAdd) */\n.ltt-bp-add { display: flex; align-items: center; justify-content: flex-end; gap: 14px; margin: 6px 0 -4px; padding: 0; background: none; }\n.ltt-bp-add-btn {\n  display: inline-flex; align-items: center; gap: 10px; box-sizing: border-box; padding: 6px 18px; border-radius: var(--vf-btn-radius, 8px); cursor: pointer;\n  background: rgb(86 76 128 / 0.82); border: 1px solid rgb(158 138 222 / 0.85);\n  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 0 14px rgb(150 128 220 / 0.35);\n  color: #e4defa; font-size: 14px; font-weight: 600; letter-spacing: .01em; line-height: 20px; text-decoration: none; text-shadow: none;\n}\n.ltt-bp-add-icon { display: flex; font-size: 14px; font-weight: 700; }\n.ltt-bp-add-btn[data-done] { opacity: .7; cursor: default; }\n.ltt-bp-add-btn:focus, .ltt-bp-add-btn:focus-visible, .ltt-lt-item:focus, .ltt-lt-btn:focus { outline: 3px solid #fff; outline-offset: 2px; }\n.ltt-bp-add-note { font-size: 15px; color: #c7d5e0; }\n\n/* Lua DLC: LuaTools' \"Select Download Source\" popup, in LuaTools' default colours so it looks like the store one */\n.ltt-lt-overlay {\n  position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center;\n  background: rgb(0 0 0 / 0.8); backdrop-filter: blur(12px);\n}\n.ltt-lt-modal {\n  width: 520px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 28px 32px; border-radius: 16px;\n  background: linear-gradient(135deg, #1b2838 0%, #2a475e 100%); color: #fff; border: 1px solid #66c0f4;\n  box-shadow: 0 24px 80px rgba(0,0,0,.65), 0 0 0 1px rgba(102,192,244,0.3); animation: ltt-lt-up .12s ease-out;\n}\n@keyframes ltt-lt-up { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }\n.ltt-lt-title { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; font-size: 20px; font-weight: 600; color: #fff; }\n.ltt-lt-title-icon { display: flex; color: #66c0f4; }\n.ltt-lt-list { margin-bottom: 16px; }\n.ltt-lt-list:empty { margin-bottom: 0; }\n.ltt-lt-item {\n  display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; margin-bottom: 8px;\n  background: rgba(102,192,244,0.1); border: 1px solid rgba(102,192,244,0.3); border-radius: 6px; transition: all .15s;\n}\n.ltt-lt-item[data-clickable] { cursor: pointer; }\n.ltt-lt-item[data-clickable]:hover { border-color: #66c0f4; }\n.ltt-lt-name { font-size: 14px; font-weight: 500; color: #c7d5e0; }\n.ltt-lt-badge { display: flex; align-items: center; gap: 6px; font-size: 13px; }\n.ltt-lt-icon { display: flex; }\n.ltt-lt-status { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px;\n  font-size: 14px; line-height: 1.4; color: #c7d5e0; text-align: center; }\n.ltt-lt-status:empty { display: none; }\n.ltt-lt-spin { flex: none; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%;\n  border: 2px solid currentColor; border-right-color: transparent; animation: ltt-lt-spin 1s linear infinite; }\n@keyframes ltt-lt-spin { to { transform: rotate(360deg); } }\n.ltt-lt-progress { position: relative; height: 20px; margin-top: 12px; overflow: hidden; border-radius: 4px;\n  background: rgba(0,0,0,0.3); border: 1px solid #66c0f4; }\n.ltt-lt-bar { height: 100%; width: 0%; background: linear-gradient(135deg, #66c0f4 0%, #a4d7f5 100%);\n  transition: width .3s ease; box-shadow: 0 0 10px rgba(102,192,244,0.4); }\n.ltt-lt-bar[data-indeterminate] { opacity: .6; }\n.ltt-lt-percent { margin-top: 8px; font-size: 12px; color: #c7d5e0; }\n.ltt-lt-note { margin-top: 14px; padding: 8px 12px; border-radius: 6px; font-size: 13px; line-height: 1.4;\n  color: #d9c8f7; background: rgb(169 142 224 / 0.14); border: 1px solid rgb(169 142 224 / 0.45); }\n.ltt-lt-note[hidden] { display: none; }\n.ltt-lt-note[data-err] { color: #ffc4bd; background: rgb(224 122 112 / 0.15); border-color: #e07a70; }\n.ltt-lt-buttons { display: flex; justify-content: center; gap: 8px; margin-top: 20px; }\n.ltt-lt-btn {\n  appearance: none; padding: 12px 24px; border-radius: var(--vf-btn-radius, 999px); cursor: pointer; font-family: inherit;\n  background: #2a475e; border: 2px solid rgba(102,192,244,0.5); color: #fff; font-size: 15px; font-weight: 600;\n  letter-spacing: .3px; box-shadow: 0 2px 8px rgba(102,192,244,0.4); transition: all .3s cubic-bezier(0.34, 1.56, 0.64, 1);\n}\n.ltt-lt-btn:hover:not(:disabled) { background: rgba(68, 112, 153, 0.86); transform: translateY(-2px);\n  box-shadow: 0 6px 20px rgba(102,192,244,0.6); border-color: rgba(102,192,244,0.8); }\n.ltt-lt-btn:disabled { cursor: progress; opacity: .6; }\n";
+const STORE_CSS = "/* LuaTools Tools - store page Play Now box (store.js). Layout only: the panel, flag and button keep Steam's classes,\n   so they look like Steam's own \"in your library\" box under whatever theme is active. */\n#ltt-play-now { margin: 0 0 16px !important; padding: 14px 18px !important; }\n#ltt-play-now .ltt-play-now-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }\n#ltt-play-now .ltt-play-now-text { display: flex; align-items: center; gap: 12px; min-width: 0; }\n#ltt-play-now .ltt-play-now-flag { position: static !important; display: inline-block; padding: 3px 10px; font-size: 11px; font-weight: 700; letter-spacing: .06em; line-height: 16px; border-radius: var(--vf-btn-radius-sm, 5px); }\n#ltt-play-now .ltt-play-now-line { font-size: 15px; }\n#ltt-play-now .game_area_already_owned_btn { float: none !important; margin: 0 !important; flex: 0 0 auto; }\n#ltt-play-now .btnv6_lightblue_blue span { padding: 0 26px !important; line-height: 36px !important; font-size: 15px !important; }\n\n/* round buttons, like the library ones */\n#ltt-play-now .game_area_already_owned_btn a, #ltt-play-now .btnv6_lightblue_blue, #ltt-play-now .btnv6_lightblue_blue span { border-radius: var(--vf-btn-radius, 8px) !important; }\n\n/* Big Picture: ADD VIA LUATOOLS at the top right of the store page, no box of its own (store.js bigPictureAdd) */\n.ltt-bp-add { display: flex; align-items: center; justify-content: flex-end; gap: 14px; margin: 6px 0 -4px; padding: 0; background: none; }\n.ltt-bp-add-btn {\n  display: inline-flex; align-items: center; gap: 10px; box-sizing: border-box; padding: 6px 18px; border-radius: var(--vf-btn-radius, 8px); cursor: pointer;\n  background: rgb(86 76 128 / 0.82); border: 1px solid rgb(158 138 222 / 0.85);\n  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 0 14px rgb(150 128 220 / 0.35);\n  color: #e4defa; font-size: 14px; font-weight: 600; letter-spacing: .01em; line-height: 20px; text-decoration: none; text-shadow: none;\n}\n.ltt-bp-add-icon { display: flex; font-size: 14px; font-weight: 700; }\n.ltt-bp-add-btn[data-done] { opacity: .7; cursor: default; }\n.ltt-bp-add-btn:focus, .ltt-bp-add-btn:focus-visible, .ltt-lt-item:focus, .ltt-lt-btn:focus { outline: 3px solid #fff; outline-offset: 2px; }\n.ltt-bp-add-note { font-size: 15px; color: #c7d5e0; }\n\n/* Lua DLC: LuaTools' \"Select Download Source\" popup, in LuaTools' default colours so it looks like the store one */\n.ltt-lt-overlay {\n  position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center;\n  background: rgb(0 0 0 / 0.8); backdrop-filter: blur(12px);\n}\n.ltt-lt-modal {\n  width: 520px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 28px 32px; border-radius: 16px;\n  background: linear-gradient(135deg, #1b2838 0%, #2a475e 100%); color: #fff; border: 1px solid #66c0f4;\n  box-shadow: 0 24px 80px rgba(0,0,0,.65), 0 0 0 1px rgba(102,192,244,0.3); animation: ltt-lt-up .12s ease-out;\n}\n@keyframes ltt-lt-up { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }\n.ltt-lt-title { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; font-size: 20px; font-weight: 600; color: #fff; }\n.ltt-lt-title-icon { display: flex; color: #66c0f4; }\n.ltt-lt-list { margin-bottom: 16px; }\n.ltt-lt-list:empty { margin-bottom: 0; }\n.ltt-lt-item {\n  display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; margin-bottom: 8px;\n  background: rgba(102,192,244,0.1); border: 1px solid rgba(102,192,244,0.3); border-radius: 6px; transition: all .15s;\n}\n.ltt-lt-item[data-clickable] { cursor: pointer; }\n.ltt-lt-item[data-clickable]:hover { border-color: #66c0f4; }\n.ltt-lt-name { font-size: 14px; font-weight: 500; color: #c7d5e0; }\n.ltt-lt-badge { display: flex; align-items: center; gap: 6px; font-size: 13px; }\n.ltt-lt-icon { display: flex; }\n.ltt-lt-status { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px;\n  font-size: 14px; line-height: 1.4; color: #c7d5e0; text-align: center; }\n.ltt-lt-status:empty { display: none; }\n.ltt-lt-spin { flex: none; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%;\n  border: 2px solid currentColor; border-right-color: transparent; animation: ltt-lt-spin 1s linear infinite; }\n@keyframes ltt-lt-spin { to { transform: rotate(360deg); } }\n.ltt-lt-progress { position: relative; height: 20px; margin-top: 12px; overflow: hidden; border-radius: 4px;\n  background: rgba(0,0,0,0.3); border: 1px solid #66c0f4; }\n.ltt-lt-bar { height: 100%; width: 0%; background: linear-gradient(135deg, #66c0f4 0%, #a4d7f5 100%);\n  transition: width .3s ease; box-shadow: 0 0 10px rgba(102,192,244,0.4); }\n.ltt-lt-bar[data-indeterminate] { opacity: .6; }\n.ltt-lt-percent { margin-top: 8px; font-size: 12px; color: #c7d5e0; }\n.ltt-lt-note { margin-top: 14px; padding: 8px 12px; border-radius: 6px; font-size: 13px; line-height: 1.4;\n  color: #d9c8f7; background: rgb(169 142 224 / 0.14); border: 1px solid rgb(169 142 224 / 0.45); }\n.ltt-lt-note[hidden] { display: none; }\n.ltt-lt-note[data-err] { color: #ffc4bd; background: rgb(224 122 112 / 0.15); border-color: #e07a70; }\n.ltt-lt-buttons { display: flex; justify-content: center; gap: 8px; margin-top: 20px; }\n.ltt-lt-btn {\n  appearance: none; padding: 12px 24px; border-radius: var(--vf-btn-radius, 999px); cursor: pointer; font-family: inherit;\n  background: #2a475e; border: 2px solid rgba(102,192,244,0.5); color: #fff; font-size: 15px; font-weight: 600;\n  letter-spacing: .3px; box-shadow: 0 2px 8px rgba(102,192,244,0.4); transition: all .3s cubic-bezier(0.34, 1.56, 0.64, 1);\n}\n.ltt-lt-btn:hover:not(:disabled) { background: rgba(68, 112, 153, 0.86); transform: translateY(-2px);\n  box-shadow: 0 6px 20px rgba(102,192,244,0.6); border-color: rgba(102,192,244,0.8); }\n.ltt-lt-btn:disabled { cursor: progress; opacity: .6; }\n\n/* controller / keyboard selection inside the popup (addpopup.js) and no stray Steam focus ring behind it */\n.ltt-lt-item.ltt-sel, .ltt-lt-btn.ltt-sel { outline: 3px solid #fff; outline-offset: 2px; border-color: #66c0f4; }\n.ltt-lt-item.ltt-sel { background: rgba(102, 192, 244, 0.12); }\nhtml.ltt-popup-open .ltt-bp-add-btn, html.ltt-popup-open .ltt-bp-add-btn:focus { outline: none !important; }\nhtml.ltt-popup-open .ltt-bp-add-btn { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 0 14px rgb(150 128 220 / 0.35) !important; border-color: rgb(158 138 222 / 0.85) !important; }\n";
 // Shared by the library window (library.js) and store pages (store.js, Big Picture). The caller defines
 // luaToolsApp(payload) -> Promise<answer>: in the library it goes through the backend, on store pages straight to the
 // LuaTools app over HTTP.
@@ -49,12 +49,15 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
     modal.append(title, list, status, wrap, percent, note, buttons);
     overlay.append(modal);
     doc.body.append(overlay);
-    setTimeout(() => button.focus(), 0);
+    const win = doc.defaultView || window;
+    doc.documentElement.classList.add("ltt-popup-open");
 
-    let closed = false, finished = false, failed = false, picking = false, renderKey = "";
+    let focusedSource = false, closed = false, finished = false, failed = false, picking = false, renderKey = "";
     const close = (result) => {
       if (closed) return;
       closed = true;
+      stopPad();
+      doc.documentElement.classList.remove("ltt-popup-open");
       overlay.remove();
       resolve(result);
     };
@@ -65,6 +68,39 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
       luaToolsApp({ action: "cancel", appid });
       close("cancelled");
     });
+    // Controller (Steam's web gamepad navigation sends vgp_onbuttondown / vgp_onbuttonup events to the page): while the popup
+    // is open it takes every button itself, so focus can't leave it. Up / down move between the sources and the button,
+    // A presses, B (back) presses Cancel / Close. Buttons: 1 A, 2 B, 9 up, 10 down, 11 left, 12 right.
+    let sel = button;
+    const select = (el) => {
+      sel?.classList.remove("ltt-sel");
+      sel = el;
+      el.classList.add("ltt-sel");
+      try { el.focus(); } catch (e) {} // Steam sends its button events to the focused element, so the real focus must stay in the popup
+    };
+    const choices = () => [...list.querySelectorAll("[data-clickable]"), button];
+    const onPad = (ev) => {
+      ev.stopImmediatePropagation();
+      ev.preventDefault();
+      if (ev.type !== "vgp_onbuttondown" && ev.type !== "keydown") return;
+      const b = ev.type === "keydown" ? ({ ArrowUp: 9, ArrowDown: 10, ArrowLeft: 11, ArrowRight: 12, Enter: 1, " ": 1, Escape: 2 })[ev.key] : ev.detail?.button;
+      const all = choices();
+      let i = all.indexOf(sel);
+      if (i < 0) i = all.length - 1;
+      if (b === 9) select(all[Math.max(0, i - 1)]);
+      else if (b === 10) select(all[Math.min(all.length - 1, i + 1)]);
+      else if (b === 1) (all[i] || button).click();
+      else if (b === 2) button.click();
+    };
+    const padEvents = ["vgp_onbuttondown", "vgp_onbuttonup"];
+    padEvents.forEach((t) => win.addEventListener(t, onPad, true));
+    win.addEventListener("keydown", onPad, true);
+    const stopPad = () => { clearInterval(keepFocus); padEvents.forEach((t) => win.removeEventListener(t, onPad, true)); win.removeEventListener("keydown", onPad, true); };
+    select(button);
+    // a re-render or state change can remove the focused row; with focus on the page body the next press would be lost
+    const keepFocus = setInterval(() => { doc.querySelectorAll(".gpfocus").forEach((e) => { if (!overlay.contains(e)) e.classList.remove("gpfocus"); }); if (!closed && !overlay.contains(doc.activeElement)) select(sel && sel.isConnected ? sel : button); }, 120);
+    doc.addEventListener("focusout", () => setTimeout(() => { if (!closed && !overlay.contains(doc.activeElement)) select(sel && sel.isConnected ? sel : button); }, 0), true);
+
     const showProgress = (pct) => {
       wrap.style.display = pct === undefined ? "none" : "block";
       percent.style.display = pct === undefined ? "none" : "block";
@@ -108,6 +144,7 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
         }
         return item;
       }));
+      if (clickable && !focusedSource) { const first = list.querySelector("[data-clickable]"); if (first) { focusedSource = true; select(first); } }
     };
 
     const fail = (text) => {
@@ -190,6 +227,20 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
 //  2. after ~3 s without that, ask the LuaTools plugin directly: Millennium.callServerMethod("luatools",
 //     "HasLuaToolsForApp", { appid }) -> { success, exists }.
 // If the LuaTools plugin isn't installed or enabled, neither answers and nothing is shown.
+// how addpopup.js reaches the LuaTools app from a store page: straight over HTTP (must be top level, the popup calls it)
+const APP_ROUTES = { add: "add", status: "add-status", pick: "add-source", cancel: "cancel", remove: "remove", has: "has" };
+const luaToolsApp = async (payload) => {
+  const route = APP_ROUTES[payload.action];
+  const body = {};
+  if (payload.action === "add") body.name = String(payload.name || "");
+  if (payload.action === "pick") body.source = String(payload.source || "");
+  try {
+    const response = await fetch("http://127.0.0.1:6767/" + route + "/" + Number(payload.appid), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return await response.json();
+  } catch (e) {
+    return { success: false, unreachable: true, error: "The LuaTools app didn't answer. Is LuaTools running?" };
+  }
+};
 function startStore() {
   const match = location.hostname === "store.steampowered.com" && location.pathname.match(/^\/app\/(\d+)/);
   if (!match) return;
@@ -261,19 +312,6 @@ function startStore() {
   // The store page in Big Picture has no LuaTools button of its own that the controller can use, so this one is added above
   // the purchase options of every game that isn't added yet. It runs the same source popup as READD in the library, talking
   // to the LuaTools app (127.0.0.1:6767) straight from the page; the d-pad reaches it because it is a focusable link.
-  const APP_ROUTES = { add: "add", status: "add-status", pick: "add-source", cancel: "cancel", remove: "remove", has: "has" };
-  const luaToolsApp = async (payload) => {
-    const route = APP_ROUTES[payload.action];
-    const body = {};
-    if (payload.action === "add") body.name = String(payload.name || "");
-    if (payload.action === "pick") body.source = String(payload.source || "");
-    try {
-      const response = await fetch("http://127.0.0.1:6767/" + route + "/" + Number(payload.appid), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      return await response.json();
-    } catch (e) {
-      return { success: false, unreachable: true, error: "The LuaTools app didn't answer. Is LuaTools running?" };
-    }
-  };
   const BP_ID = "ltt-bp-add";
   const isBigPicture = () => window.__LUATOOLS_IS_BIG_PICTURE__ === true || document.documentElement.classList.contains("GamepadMode");
   let bpChecked = false;

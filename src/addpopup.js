@@ -40,12 +40,15 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
     modal.append(title, list, status, wrap, percent, note, buttons);
     overlay.append(modal);
     doc.body.append(overlay);
-    setTimeout(() => button.focus(), 0);
+    const win = doc.defaultView || window;
+    doc.documentElement.classList.add("ltt-popup-open");
 
-    let closed = false, finished = false, failed = false, picking = false, renderKey = "";
+    let focusedSource = false, closed = false, finished = false, failed = false, picking = false, renderKey = "";
     const close = (result) => {
       if (closed) return;
       closed = true;
+      stopPad();
+      doc.documentElement.classList.remove("ltt-popup-open");
       overlay.remove();
       resolve(result);
     };
@@ -56,6 +59,39 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
       luaToolsApp({ action: "cancel", appid });
       close("cancelled");
     });
+    // Controller (Steam's web gamepad navigation sends vgp_onbuttondown / vgp_onbuttonup events to the page): while the popup
+    // is open it takes every button itself, so focus can't leave it. Up / down move between the sources and the button,
+    // A presses, B (back) presses Cancel / Close. Buttons: 1 A, 2 B, 9 up, 10 down, 11 left, 12 right.
+    let sel = button;
+    const select = (el) => {
+      sel?.classList.remove("ltt-sel");
+      sel = el;
+      el.classList.add("ltt-sel");
+      try { el.focus(); } catch (e) {} // Steam sends its button events to the focused element, so the real focus must stay in the popup
+    };
+    const choices = () => [...list.querySelectorAll("[data-clickable]"), button];
+    const onPad = (ev) => {
+      ev.stopImmediatePropagation();
+      ev.preventDefault();
+      if (ev.type !== "vgp_onbuttondown" && ev.type !== "keydown") return;
+      const b = ev.type === "keydown" ? ({ ArrowUp: 9, ArrowDown: 10, ArrowLeft: 11, ArrowRight: 12, Enter: 1, " ": 1, Escape: 2 })[ev.key] : ev.detail?.button;
+      const all = choices();
+      let i = all.indexOf(sel);
+      if (i < 0) i = all.length - 1;
+      if (b === 9) select(all[Math.max(0, i - 1)]);
+      else if (b === 10) select(all[Math.min(all.length - 1, i + 1)]);
+      else if (b === 1) (all[i] || button).click();
+      else if (b === 2) button.click();
+    };
+    const padEvents = ["vgp_onbuttondown", "vgp_onbuttonup"];
+    padEvents.forEach((t) => win.addEventListener(t, onPad, true));
+    win.addEventListener("keydown", onPad, true);
+    const stopPad = () => { clearInterval(keepFocus); padEvents.forEach((t) => win.removeEventListener(t, onPad, true)); win.removeEventListener("keydown", onPad, true); };
+    select(button);
+    // a re-render or state change can remove the focused row; with focus on the page body the next press would be lost
+    const keepFocus = setInterval(() => { doc.querySelectorAll(".gpfocus").forEach((e) => { if (!overlay.contains(e)) e.classList.remove("gpfocus"); }); if (!closed && !overlay.contains(doc.activeElement)) select(sel && sel.isConnected ? sel : button); }, 120);
+    doc.addEventListener("focusout", () => setTimeout(() => { if (!closed && !overlay.contains(doc.activeElement)) select(sel && sel.isConnected ? sel : button); }, 0), true);
+
     const showProgress = (pct) => {
       wrap.style.display = pct === undefined ? "none" : "block";
       percent.style.display = pct === undefined ? "none" : "block";
@@ -99,6 +135,7 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
         }
         return item;
       }));
+      if (clickable && !focusedSource) { const first = list.querySelector("[data-clickable]"); if (first) { focusedSource = true; select(first); } }
     };
 
     const fail = (text) => {

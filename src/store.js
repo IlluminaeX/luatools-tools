@@ -9,6 +9,20 @@
 //  2. after ~3 s without that, ask the LuaTools plugin directly: Millennium.callServerMethod("luatools",
 //     "HasLuaToolsForApp", { appid }) -> { success, exists }.
 // If the LuaTools plugin isn't installed or enabled, neither answers and nothing is shown.
+// how addpopup.js reaches the LuaTools app from a store page: straight over HTTP (must be top level, the popup calls it)
+const APP_ROUTES = { add: "add", status: "add-status", pick: "add-source", cancel: "cancel", remove: "remove", has: "has" };
+const luaToolsApp = async (payload) => {
+  const route = APP_ROUTES[payload.action];
+  const body = {};
+  if (payload.action === "add") body.name = String(payload.name || "");
+  if (payload.action === "pick") body.source = String(payload.source || "");
+  try {
+    const response = await fetch("http://127.0.0.1:6767/" + route + "/" + Number(payload.appid), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return await response.json();
+  } catch (e) {
+    return { success: false, unreachable: true, error: "The LuaTools app didn't answer. Is LuaTools running?" };
+  }
+};
 function startStore() {
   const match = location.hostname === "store.steampowered.com" && location.pathname.match(/^\/app\/(\d+)/);
   if (!match) return;
@@ -80,19 +94,6 @@ function startStore() {
   // The store page in Big Picture has no LuaTools button of its own that the controller can use, so this one is added above
   // the purchase options of every game that isn't added yet. It runs the same source popup as READD in the library, talking
   // to the LuaTools app (127.0.0.1:6767) straight from the page; the d-pad reaches it because it is a focusable link.
-  const APP_ROUTES = { add: "add", status: "add-status", pick: "add-source", cancel: "cancel", remove: "remove", has: "has" };
-  const luaToolsApp = async (payload) => {
-    const route = APP_ROUTES[payload.action];
-    const body = {};
-    if (payload.action === "add") body.name = String(payload.name || "");
-    if (payload.action === "pick") body.source = String(payload.source || "");
-    try {
-      const response = await fetch("http://127.0.0.1:6767/" + route + "/" + Number(payload.appid), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      return await response.json();
-    } catch (e) {
-      return { success: false, unreachable: true, error: "The LuaTools app didn't answer. Is LuaTools running?" };
-    }
-  };
   const BP_ID = "ltt-bp-add";
   const isBigPicture = () => window.__LUATOOLS_IS_BIG_PICTURE__ === true || document.documentElement.classList.contains("GamepadMode");
   let bpChecked = false;

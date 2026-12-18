@@ -47,3 +47,9 @@
 .ltt-lt-btn:hover:not(:disabled) { background: rgba(68, 112, 153, 0.86); transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(102,192,244,0.6); border-color: rgba(102,192,244,0.8); }
 .ltt-lt-btn:disabled { cursor: progress; opacity: .6; }
+
+/* controller / keyboard selection inside the popup (addpopup.js) and no stray Steam focus ring behind it */
+.ltt-lt-item.ltt-sel, .ltt-lt-btn.ltt-sel { outline: 3px solid #fff; outline-offset: 2px; border-color: #66c0f4; }
+.ltt-lt-item.ltt-sel { background: rgba(102, 192, 244, 0.12); }
+html.ltt-popup-open .ltt-bp-add-btn, html.ltt-popup-open .ltt-bp-add-btn:focus { outline: none !important; }
+html.ltt-popup-open .ltt-bp-add-btn { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 0 14px rgb(150 128 220 / 0.35) !important; border-color: rgb(158 138 222 / 0.85) !important; }
