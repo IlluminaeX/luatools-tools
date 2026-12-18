@@ -1,0 +1,4 @@
+# files left out of release zips (git archive)
+.gitignore export-ignore
+.gitattributes export-ignore
+CLAUDE.md export-ignore
