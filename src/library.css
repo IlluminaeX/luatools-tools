@@ -96,7 +96,7 @@
   position: absolute; z-index: 5; top: -2px; left: 50%; translate: -50% 0; pointer-events: none;
   padding: 2px 12px; border-radius: var(--vf-btn-radius, 999px); white-space: nowrap;
   background: var(--ltt-pill); box-shadow: var(--ltt-pill-edge), 0 1px 8px rgb(0 0 0 / 0.45);
-  color: var(--ltt-pill-text); font-size: 10px; font-weight: 700; letter-spacing: .5px; line-height: 20px; text-shadow: none;
+  color: #1a1209; font-family: "Motiva Sans", Helvetica, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .5px; line-height: 20px; text-shadow: none;
 }
 .ltt-card[data-under-banner] { top: 26px; }
 /* on hover and focus it comes forward like the banner does (Steam: z-index 20, translateZ 12px / 28px over .32s) */

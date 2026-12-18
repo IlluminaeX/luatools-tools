@@ -22,7 +22,7 @@ const BIGPICTURE_CSS = `
 .ltt-bp-msg[data-kind="ok"] { color: #c9b6f5; }
 .ltt-bp-msg[data-kind="err"] { color: #ff9a8f; }
 [data-ltt-tile] { position: relative; }
-[data-ltt-tile] > .ltt-card { padding: 3px 16px; font-size: 14px; line-height: 22px; }
+[data-ltt-tile] > .ltt-card { font-family: "Motiva Sans", Helvetica, sans-serif; color: #1a1209; }
 `;
 
 function startBigPicture(win) {
