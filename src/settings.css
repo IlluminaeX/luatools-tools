@@ -17,7 +17,7 @@ select.ltt-s-input { cursor: pointer; }
 select.ltt-s-input option { background: #23262e; color: var(--ltt-s-text); }
 .ltt-s-short { flex: 0 0 64px; text-transform: uppercase; }
 
-.ltt-s-btn { flex: none; height: 32px; padding: 0 14px; border-radius: 999px; border: none; cursor: pointer; white-space: nowrap;
+.ltt-s-btn { flex: none; height: 32px; padding: 0 14px; border-radius: var(--vf-btn-radius, 999px); border: none; cursor: pointer; white-space: nowrap;
   background: rgb(255 255 255 / 0.1); color: var(--ltt-s-text); font: inherit; font-size: 13px; transition: background .15s, color .15s; }
 .ltt-s-btn:hover:not(:disabled), .ltt-s-btn:focus-visible { background: rgb(255 255 255 / 0.2); outline: none; }
 .ltt-s-btn:disabled { opacity: .5; cursor: progress; }
@@ -59,4 +59,4 @@ select.ltt-s-input option { background: #23262e; color: var(--ltt-s-text); }
 .ltt-s-tool-btn { margin-left: auto; height: 26px; padding: 0 12px; }
 
 /* fully round buttons (themes force a radius on every button with !important) */
-html body .ltt-s-btn.ltt-s-btn.ltt-s-btn.ltt-s-btn { border-radius: 999px !important; }
+html body .ltt-s-btn.ltt-s-btn.ltt-s-btn.ltt-s-btn { border-radius: var(--vf-btn-radius, 999px) !important; }

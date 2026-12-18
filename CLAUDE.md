@@ -185,7 +185,7 @@ Steam's stores (`appStore`, `appDetailsStore`, `collectionStore`, `SteamClient`)
   Since 2026-11-25 (user's request) owned games also get ONLINE FIX (always, installed or not) and FIXES (lua.tools is
   asked for every installed game). Since 2026-11-26 (user's request) installed owned games ALWAYS show all three:
   UNLOCK DLCS even without DLC on Steam, FIXES as "FIXES (0)" when lua.tools has none (the panel says so).
-  Not installed: only ONLINE FIX. LuaTools rows keep the older rules (DLC button only with DLC, no FIXES (0)).
+  Not installed: nothing (SPACEWAR is installed-only too). LuaTools rows: DLC button only with DLC; FIXES shows on every installed game, "FIXES (0)" when lua.tools has none (changed 2026-12-17, user report).
 - `backend/ps/smokeapi.ps1` (`SmokeApi` in main.lua, `{action: status|install|remove, folder}`), the SmokeAPI item of the UNLOCK DLCS menu
   (`checkSmoke`, `toggleSmoke` in library.js). Proxy mode like SteaMidra/CreamInstaller: every `steam_api(64).dll`
   becomes `steam_api(64)_o.dll` and SmokeAPI takes its name. No config file: SmokeAPI's defaults unlock every DLC
@@ -466,3 +466,63 @@ Not clicked: the search-box tag (needs ticking the user's filter).
   Not clicked in testing (it would start a real add).
 - **Round buttons**: every plugin button is 999px. Vintage Fog forces `border-radius: 8px !important` with high
   specificity, so the rule at the end of library.css / settings.css repeats the class and uses `html body`.
+
+## Added 2026-12-17 (search-box tag)
+
+- `filterTagClasses` (library.js) now prefers Steam's CURRENT class names from Millennium's map over the copy kept in
+  localStorage `luatools-tools.filterTagClasses` (that copy can name classes from before a Steam update; the tag then drew
+  unstyled with a 256px x when LuaTools games was the only filter). library.css also sizes the tag's svg (10px) itself.
+  Checked on a mock tag (stale classes: 256px x; Steam's classes or the CSS fallback: 10px). Not checked by ticking the real filter.
+- Re-ticking LuaTools games after clearing it (user report 2026-12-18): switching the key off leaves Steam's search ACTIVE
+  but `BIsSearchByTypeActive()` false (empty filter), so `typeSearchFilter` returned null, nothing was stamped, no search
+  was reset or started. `typeSearchFilter` now also returns `currentAppFilter` for an active search with no text.
+  Checked live in that stuck state: setting the key makes `BIsSearchByTypeActive()` true and the filter non-empty.
+
+## Big Picture filter card (2026-12-18, `src/bigpicture.js`)
+
+- Big Picture is its own popup (`g_PopupManager` name `SP BPM_uid0`, title "Steam Big Picture Mode"); `build.mjs` `attach`
+  starts `startBigPicture(win)` for names matching /BPM/ (and `startLibrary` for the desktop window as before). Same Steam
+  class names as the desktop pane, but the controller only reaches elements React registered through Steam's Focusable
+  components, so the desktop DOM clone can't be used there.
+- The card is rendered by React in our own root (`SP_REACTDOM.createRoot(host)`, host `display: contents` inserted before
+  Steam's first card, only when missing): Steam's own card component ("PanelGroup", taken from the fiber of a live card: first
+  fiber with an object type with `.render`, `flow-children`, no `onOKButton`/`onActivate`) and `MILLENNIUM_API.Focusable` rows
+  (`focusClassName: "gpfocuswithin"`, `noFocusRing`, `onClick` + `onActivate` debounced 300 ms), the row's checkbox markup copied from
+  Steam's row. The root is wrapped in every React context found on the card's fiber chain (tag 10); the navigation context must
+  be the card's PARENT node (`m_element` contains the card but isn't it). After mounting, our node is moved in the parent's
+  `m_rgChildren` to the card's DOM position (`placeNavNode`), because nodes register last. `setLuaFilter(on, win, true)` skips
+  the desktop "My games" navigation.
+- Checked live over CDP on the open Library Filters page (card renders, same nav parent as Steam's cards, order Tags / LuaTools /
+  Players, row has onClick/onActivate/focusClassName). NOT checked: the controller itself, toggling (the user's filter), and the
+  highlight. Needs a real controller: A enters, d-pad moves, row goes white, A toggles, B exits.
+
+## Big Picture game page (2026-12-18, `src/bigpicture.js` `GameTools`)
+
+- Under the Play row of a BPM game page (`PlaySection` > `ActionRow`): the ADDED VIA LUATOOLS pill (LuaTools games; Steam's own
+  "From your Steam Family library" row gets `data-ltt-replaced` and is hidden) and the tools, same rules as the desktop row
+  (`syncTools`): REMOVE DRM, GOLDBERG, UNLOCK DLCS (opens LUA DLC / SMOKEAPI buttons), SPACEWAR, FIXES (list with INSTALL / REVERT),
+  READD, REMOVE (two clicks). State maps (`jobs`, `smoke`, `fixLists`...) are library.js's, re-rendered through `listeners`.
+  Not in BPM: the REAPPLY prompt, tooltips. READD / Lua DLC's "add" open the same DOM source popup, which is mouse-only.
+- Controller: buttons are `MILLENNIUM_API.Focusable` under Steam's nav tree. **The Panel component is NOT found like the filter
+  card's** (there the first fiber with `.render` + `flow-children` is right; on the game page that finds the page's own
+  component and the row never gets a nav parent): use the function component right above the element's own nav-context fiber
+  (`panelOf`). Checked live: row node's parent = PlaySection node, placed right after the ActionRow node, buttons under the line node.
+  The real controller (d-pad, A, highlight) is not tested.
+- `BIGPICTURE_CSS` + `S(LIBRARY_CSS)` are injected in the BPM document as `#luatools-tools-bp-style`.
+
+## ADD VIA LUATOOLS on Big Picture store pages (2026-12-18, `src/store.js` `bigPictureAdd`)
+
+- In Big Picture the store page is a normal CEF browser target (`store.steampowered.com`, html class `GamepadMode`,
+  `window.__LUATOOLS_IS_BIG_PICTURE__ === true`), so webkit.js runs there. No LuaTools button showed on it (LuaTools' globals
+  `__LuaToolsButtonInserted` stayed false on ELDEN RING), so the plugin adds its own: `#game_area_purchase` is hidden in Big Picture (height 0), so the button goes above the hero
+  (`#carouselContainerWrapper`), right-aligned 8px from the screen edge (margin computed in `toEdge`), no box of its own, styled like LuaLoader's
+  purple button (dark purple fill, light outline, glow). It is a focusable `<a tabindex=0 role=button>` "+ Add via LuaTools" (Enter / controller A), only when the LuaTools app answers `/has/<id>`
+  with `exists: false`, the game isn't owned and `__LuaToolsGameAdded` isn't true.
+- **A store page can `fetch` the LuaTools app directly** (`http://127.0.0.1:6767/<route>/<id>`, POST, JSON; CORS allows it, checked
+  from the store tab: `/has/0` -> `{success:true,exists:false}`). `luaToolsApp(payload)` in store.js maps the same actions as
+  main.lua's `LuaToolsApp` (add, status=add-status, pick=add-source, cancel, remove, has).
+- The source popup moved to `src/addpopup.js` + `src/addpopup.css`, included in both bundles (index.js and webkit.js); the
+  caller defines `luaToolsApp(payload)` (library.js: through `callBackend("LuaToolsApp")`). Sources and Cancel are focusable
+  (tabindex, Enter) so the controller reaches them on web pages.
+- Checked live on a test copy in the ELDEN RING BPM store tab (button drawn, focus works). NOT clicked (it would start a real add),
+  so the popup on the store page and the controller on it are untested.

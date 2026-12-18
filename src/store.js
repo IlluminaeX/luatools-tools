@@ -76,10 +76,87 @@ function startStore() {
     purchase.parentNode.insertBefore(box, purchase);
   }
 
+  // ---- Big Picture: ADD VIA LUATOOLS ----
+  // The store page in Big Picture has no LuaTools button of its own that the controller can use, so this one is added above
+  // the purchase options of every game that isn't added yet. It runs the same source popup as READD in the library, talking
+  // to the LuaTools app (127.0.0.1:6767) straight from the page; the d-pad reaches it because it is a focusable link.
+  const APP_ROUTES = { add: "add", status: "add-status", pick: "add-source", cancel: "cancel", remove: "remove", has: "has" };
+  const luaToolsApp = async (payload) => {
+    const route = APP_ROUTES[payload.action];
+    const body = {};
+    if (payload.action === "add") body.name = String(payload.name || "");
+    if (payload.action === "pick") body.source = String(payload.source || "");
+    try {
+      const response = await fetch("http://127.0.0.1:6767/" + route + "/" + Number(payload.appid), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      return await response.json();
+    } catch (e) {
+      return { success: false, unreachable: true, error: "The LuaTools app didn't answer. Is LuaTools running?" };
+    }
+  };
+  const BP_ID = "ltt-bp-add";
+  const isBigPicture = () => window.__LUATOOLS_IS_BIG_PICTURE__ === true || document.documentElement.classList.contains("GamepadMode");
+  let bpChecked = false;
+  async function bigPictureAdd() {
+    if (bpChecked || !isBigPicture() || document.getElementById(BP_ID)) return;
+    if (window.__LuaToolsGameAdded === true || document.getElementById(BOX_ID) || document.querySelector(".game_area_already_owned")) return;
+    const purchase = document.getElementById("game_area_purchase");
+    // the purchase box is hidden in Big Picture (height 0) and the page below the hero needs a long scroll, so the button goes
+    // above the hero (carousel) at the top of the page; the purchase area is only the fallback
+    const anchor = document.getElementById("carouselContainerWrapper") || purchase;
+    if (!anchor) return;
+    bpChecked = true;
+    const has = await luaToolsApp({ action: "has", appid });
+    if (!has || has.success !== true || has.exists === true) return; // LuaTools not running, or the game is already added
+    if (!document.getElementById("luatools-tools-style")) {
+      const style = document.createElement("style");
+      style.id = "luatools-tools-style";
+      style.textContent = STORE_CSS;
+      document.head.appendChild(style);
+    }
+    const box = document.createElement("div");
+    box.id = BP_ID;
+    box.className = "ltt-bp-add";
+    const btn = document.createElement("a");
+    btn.className = "ltt-bp-add-btn";
+    btn.tabIndex = 0;
+    btn.setAttribute("role", "button");
+    const icon = document.createElement("span");
+    icon.className = "ltt-bp-add-icon";
+    icon.textContent = "+";
+    const label = document.createElement("span");
+    label.textContent = "Add via LuaTools";
+    btn.append(icon, label);
+    const note = document.createElement("span");
+    note.className = "ltt-bp-add-note";
+    let busy = false;
+    const start = async () => {
+      if (busy) return;
+      busy = true;
+      const name = (document.querySelector("#appHubAppName, .apphub_AppName")?.textContent || "").trim();
+      let added = false;
+      await luaToolsAddPopup(document, String(appid), name, async (setNote) => {
+        added = true;
+        setNote("Added. Restart Steam to apply it.");
+      });
+      busy = false;
+      if (added) { label.textContent = "Added via LuaTools"; note.textContent = "Restart Steam to apply it"; btn.setAttribute("aria-disabled", "true"); btn.dataset.done = ""; }
+    };
+    btn.addEventListener("click", (e) => { e.preventDefault(); if (!btn.dataset.done) start(); });
+    btn.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); btn.click(); } });
+    box.append(btn, note);
+    anchor.parentNode.insertBefore(box, anchor);
+    // pushed to the right edge of the screen, past the page content column
+    const toEdge = () => { const gap = document.documentElement.clientWidth - 8 - btn.getBoundingClientRect().right; box.style.marginRight = (parseFloat(box.style.marginRight) || 0) - gap + "px"; };
+    toEdge();
+    window.addEventListener("resize", toEdge);
+    setTimeout(toEdge, 1500);
+  }
+
   // LuaTools loads after the page, so keep checking for a short while (every 0.5 s, up to ~20 s)
   let tries = 0;
   const timer = setInterval(() => {
     tries++;
+    bigPictureAdd();
     if (window.__LuaToolsGameAdded === true) insert();
     else if (tries >= 6) askLuaTools();
     if (document.getElementById(BOX_ID) || tries > 40) clearInterval(timer);

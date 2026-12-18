@@ -20,6 +20,7 @@ const STEAM_CLASSES = {
   Row: "FilterBucketBoxes", AppDetailsMain: "", ReviewContainer: "", Spotlights: "",
   LeftListSizableContainer: "", LibraryItemBox: "", Landscape: "LibraryItemBox", AppPortraitBannerContainer: "",
   PlayBar: "", InnerContainer: "PlayBar", PlayButtonContainer: "",
+  ActionRow: "ActionButtonAndStatusPanel", ActionButtonAndStatusPanel: "", PlaySection: "ActionRow",
 };
 let classMapSize = -1;
 const classCache = new Map();
@@ -554,170 +555,8 @@ async function readdViaLuaTools(appid, box) {
   else { jobs.delete(appid); listeners.forEach((fn) => fn()); }
 }
 
-// LuaTools' "Select Download Source" popup, rebuilt in the library window and driven the way its store script drives
-// it: /add starts the check, /add-status is polled, a clickable source sends /add-source, Cancel sends /cancel.
-// onAdded runs once LuaTools reports the game added (with a setter for the popup's last line). Resolves "added",
-// "cancelled" or "failed" when the popup closes.
-const LT_ICONS = {
-  cloud: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>',
-  check: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>',
-  cross: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm5 13.59L15.59 17 12 13.41 8.41 17 7 15.59 10.59 12 7 8.41 8.41 7 12 10.59 15.59 7 17 8.41 13.41 12 17 15.59z"/></svg>',
-  lock: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6zm3 11a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg>',
-};
-
-function luaToolsAddPopup(doc, appid, name, onAdded) {
-  return new Promise((resolve) => {
-    doc.querySelector(".ltt-lt-overlay")?.remove();
-    const node = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-    const overlay = node("div", "ltt-lt-overlay");
-    const modal = node("div", "ltt-lt-modal");
-    const title = node("div", "ltt-lt-title");
-    const titleIcon = node("span", "ltt-lt-title-icon");
-    titleIcon.innerHTML = LT_ICONS.cloud;
-    const titleText = node("span", "", "Select Download Source");
-    title.append(titleIcon, titleText);
-    const list = node("div", "ltt-lt-list");
-    const status = node("div", "ltt-lt-status");
-    const setStatus = (text, spin) => status.replaceChildren(...(spin ? [node("span", "ltt-lt-spin")] : []), node("span", "", text));
-    setStatus("Checking availability…", true);
-    const wrap = node("div", "ltt-lt-progress");
-    const bar = node("div", "ltt-lt-bar");
-    wrap.append(bar);
-    const percent = node("div", "ltt-lt-percent", "0%");
-    const note = node("div", "ltt-lt-note");
-    note.hidden = true;
-    const buttons = node("div", "ltt-lt-buttons");
-    const button = node("button", "ltt-lt-btn", "Cancel");
-    button.type = "button";
-    buttons.append(button);
-    modal.append(title, list, status, wrap, percent, note, buttons);
-    overlay.append(modal);
-    doc.body.append(overlay);
-
-    let closed = false, finished = false, failed = false, picking = false, renderKey = "";
-    const close = (result) => {
-      if (closed) return;
-      closed = true;
-      overlay.remove();
-      resolve(result);
-    };
-    button.addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (finished) { close("added"); return; }
-      if (failed) { close("failed"); return; }
-      callBackend("LuaToolsApp", { action: "cancel", appid });
-      close("cancelled");
-    });
-    const showProgress = (pct) => {
-      wrap.style.display = pct === undefined ? "none" : "block";
-      percent.style.display = pct === undefined ? "none" : "block";
-      if (pct === undefined) return;
-      bar.style.width = (pct === null ? 100 : pct) + "%";
-      bar.toggleAttribute("data-indeterminate", pct === null);
-      percent.textContent = pct === null ? "…" : pct + "%";
-    };
-    showProgress(undefined);
-
-    const renderSources = (sources, clickable) => {
-      const key = sources.map((s) => [s.name, s.status, s.locked, s.downloading, s.stats || ""].join(":")).join("|") + ":" + clickable;
-      if (key === renderKey) return; // no flicker, no lost clicks
-      renderKey = key;
-      list.replaceChildren(...sources.map((s) => {
-        const item = node("div", "ltt-lt-item");
-        item.append(node("div", "ltt-lt-name", s.displayName || s.name));
-        let badge, icon, color;
-        if (s.downloading) { badge = "Downloading…"; icon = null; color = "#66c0f4"; }
-        else if (s.needsKey && s.locked) { badge = "Needs key"; icon = "lock"; color = "#ffc107"; }
-        else if (!s.available) { badge = "Not found"; icon = "cross"; color = "#ff6b6b"; }
-        else { badge = "Available"; icon = "check"; color = "#5cb85c"; }
-        const right = node("div", "ltt-lt-badge");
-        right.style.color = color;
-        const mark = node("span", icon ? "ltt-lt-icon" : "ltt-lt-spin");
-        if (icon) mark.innerHTML = LT_ICONS[icon];
-        right.append(mark, node("span", "", badge + (s.stats ? ` (${s.stats})` : "")));
-        item.append(right);
-        if (clickable && s.canDownload && !s.downloading) {
-          item.setAttribute("data-clickable", "");
-          item.addEventListener("click", () => {
-            if (picking) return;
-            picking = true;
-            renderKey = "";
-            setStatus("Starting download…");
-            callBackend("LuaToolsApp", { action: "pick", appid, source: s.name });
-          });
-        }
-        return item;
-      }));
-    };
-
-    const fail = (text) => {
-      failed = true;
-      setStatus(text);
-      showProgress(undefined);
-      button.textContent = "Close";
-    };
-
-    (async () => {
-      const started = await callBackend("LuaToolsApp", { action: "add", appid, name });
-      if (!started?.success) { fail(`Failed: ${started?.error || "the LuaTools app didn't answer. Is LuaTools running?"}`); return; }
-      let misses = 0;
-      while (!closed) {
-        await pause(350);
-        if (closed) return;
-        const st = await callBackend("LuaToolsApp", { action: "status", appid });
-        if (closed) return;
-        if (!st || st.success === false) {
-          if (++misses >= 20) { fail(`Failed: ${st?.error || "the LuaTools app stopped answering"}`); return; }
-          continue;
-        }
-        misses = 0;
-        const sources = Array.isArray(st.sources) ? st.sources : [];
-        if (st.installed || st.installStatus) {
-          finished = true;
-          titleText.textContent = "Game Added!";
-          setStatus(st.installStatus || "The game has been added successfully.");
-          showProgress(undefined);
-          button.textContent = "Close";
-          if (sources.length) { renderKey = ""; renderSources(sources.map((s) => ({ ...s, downloading: false })), false); }
-          if (onAdded) {
-            button.disabled = true; // the trim runs first, so Steam can't be restarted with the full .lua
-            note.hidden = false;
-            await onAdded((text, isError) => { note.textContent = text; note.toggleAttribute("data-err", !!isError); });
-            button.disabled = false;
-          }
-          return;
-        }
-        if (st.error) {
-          setStatus(`Failed: ${st.error}`);
-          showProgress(undefined);
-          picking = false;
-          renderKey = "";
-          if (sources.length) renderSources(sources, !st.fastFetch);
-          continue;
-        }
-        if (st.checking && !sources.length) continue; // still "Checking availability…"
-        const dl = sources.find((s) => s.downloading);
-        if (dl) {
-          if (st.fastFetch) titleText.textContent = "Downloading…";
-          setStatus(`Downloading from ${dl.displayName || dl.name}…`);
-          showProgress(dl.indeterminate ? null : Math.max(0, Math.min(100, Math.floor(dl.progress || 0))));
-          renderSources(sources, false);
-          continue;
-        }
-        if (st.sourcesLoaded && sources.length) {
-          if (st.fastFetch) {
-            titleText.textContent = "Downloading…";
-            setStatus("Starting download…");
-            renderSources(sources, false);
-          } else {
-            if (!picking) status.replaceChildren(); // the title already says "Select Download Source"
-            renderSources(sources, true);
-          }
-        }
-      }
-    })();
-  });
-}
+// the add popup (luaToolsAddPopup, LT_ICONS) is in addpopup.js, shared with the store page script
+const luaToolsApp = (payload) => callBackend("LuaToolsApp", payload); // how the popup reaches the LuaTools app from the library
 
 // UNLOCK DLCS ▾: a small menu under the button with Lua DLC and SmokeAPI. It lives in the window's body (the play
 // bar clips), and closes on a click elsewhere, Escape, scrolling or resizing.
@@ -1199,7 +1038,7 @@ function syncTools(row, details) {
   const fixCount = fixList?.state === "ok" ? fixList.fixes.length : null;
   // FIXES: on owned games always while installed, "FIXES (0)" when lua.tools has none (the panel says so); on
   // LuaTools games hidden when there are none
-  const showFixes = installed && (plain || fixCount !== 0);
+  const showFixes = installed; // every installed game, LuaTools or not, "FIXES (0)" when lua.tools has none
   // plain rows: one button (not installed: only ONLINE FIX) is centred under the Play button (the pill's place), more
   // start right of it like on LuaTools rows (data-tools = how many show)
   const toolCount = String(1 + (showDlc ? 1 : 0) + (showFixes ? 1 : 0));
@@ -1209,7 +1048,7 @@ function syncTools(row, details) {
   const arrow = fixOpen.has(appid) ? " ▴" : " ▾";
   setText(fixesButton, fixCount !== null ? `FIXES (${fixCount})${arrow}` : fixList?.state === "err" ? `FIXES${arrow}` : "FIXES…");
   fixesButton.toggleAttribute("data-on", fixOpen.has(appid));
-  if (!installed || (fixCount === 0 && !plain)) fixOpen.delete(appid);
+  if (!installed) fixOpen.delete(appid);
   syncFixPanel(row, appid, details.strInstallFolder);
   // DLC unlocker (SmokeAPI): installed games only, like Goldberg
   const dlcButton = group.querySelector(".ltt-dlc-btn");
@@ -1253,7 +1092,15 @@ let filterBumpTimer = null;
 
 const filterOn = (filter) => !!filter?.m_filterSpec?.[FILTER_KEY]; // reading it lets MobX track it
 const libraryFilter = () => window.uiStore?.collectionsAppFilter || null;
-const typeSearchFilter = () => (window.uiStore?.BIsSearchByTypeActive?.() ? window.uiStore.currentAppFilter : null);
+// the search that is a by-type search (Steam's boxes), or an active search with no text: after the plugin's filter is
+// switched off Steam keeps it active but no longer calls it by type, and the next tick then found no search to put the
+// key in ("LuaTools games" only worked again after another filter was ticked first)
+const typeSearchFilter = () => {
+  const ui = window.uiStore;
+  if (!ui) return null;
+  if (ui.BIsSearchByTypeActive?.()) return ui.currentAppFilter;
+  return ui.BIsSearchActive?.() && !ui.currentAppFilter?.m_filterSpec?.strSearchText ? ui.currentAppFilter : null;
+};
 function filterWanted() {
   try { return window.localStorage?.getItem(FILTER_STORE) === "1"; } catch (e) { return false; }
 }
@@ -1320,14 +1167,14 @@ function syncLuaFilter() {
   searchHadKey = filterOn(typeSearchFilter());
 }
 
-function setLuaFilter(on, win) {
+function setLuaFilter(on, win, noNavigate) {
   if (!patchAppFilter()) return;
   rememberFilter(on);
   searchHadKey = false; // this change is the user's own, not a cleared search
   syncLuaFilter();
   const search = typeSearchFilter();
   if (!on && search?.bIsEmpty) window.uiStore.ResetSearch(); // nothing else ticked: leave the search, like Steam's boxes
-  if (on) {
+  if (on && !noNavigate) {
     // the cards: Steam's My games collection page, which now shows only LuaTools games
     try {
       const store = window.SteamUIStore?.WindowStore;
@@ -1352,6 +1199,11 @@ function bumpLuaFilter() {
 // LuaTools games is the only filter (Steam's CSS-module names, kept from the last Steam tag seen)
 const TAG_CLASSES_STORE = "luatools-tools.filterTagClasses";
 function filterTagClasses(doc) {
+  // Steam's current names (Millennium's class map) come first: a copy kept from before a Steam update names classes that
+  // no longer exist, and the tag then drew unstyled (a huge x) when LuaTools games was the only filter
+  const mapped = steamClasses("FilterTag").filter((c) => c !== "FilterTag");
+  const mappedSpacer = steamClasses("FiltertagSpacer").filter((c) => c !== "FiltertagSpacer");
+  if (mapped.length) return { tag: mapped.join(" ") + " Focusable", spacer: mappedSpacer.join(" ") };
   const seen = doc.querySelector(S(".SearchFilterInput > .FilterTag:not([data-ltt-tag])"));
   const spacer = seen?.querySelector(S(".FiltertagSpacer"));
   if (seen && spacer) {
@@ -1395,6 +1247,14 @@ function tagSearchBox(doc) {
   input.insertBefore(tag, prompt || clear || null);
 }
 
+// clones of Steam elements carry the runtime focus classes Steam adds to elements it has registered; the pane's own
+// sections don't have them, so a clone lit up as one block on hover. Taken off the clone itself only: Steam's own checkbox keeps Focusable on its inner .tool-tip-source div, which is
+// what gives the box its slight hover highlight (stripping it there removed that, 2026-12-18).
+const FOCUS_CLASSES = ["Focusable", "gpfocus", "gpfocuswithin"];
+function stripFocus(el) {
+  el.classList.remove(...FOCUS_CLASSES);
+}
+
 function tagFilterPane(doc) {
   syncLuaFilter();
   tagSearchBox(doc);
@@ -1409,18 +1269,21 @@ function tagFilterPane(doc) {
     if (!bucket) {
       bucket = playState.cloneNode(false);
       bucket.classList.remove(...steamClasses("PlayState"));
+      stripFocus(bucket);
       bucket.setAttribute("data-ltt-bucket", "");
       const title = label.cloneNode(true);
       title.textContent = "LuaTools";
+      stripFocus(title);
       bucket.append(title, steamBoxes.cloneNode(false));
     }
-    if (bucket.parentElement !== area || area.lastElementChild !== bucket) area.appendChild(bucket); // stays last if Steam redraws
+    if (bucket.parentElement !== area) area.appendChild(bucket); // only when missing: another plugin's section also wants to be last, and re-appending every pass made them swap forever
     const boxes = bucket.querySelector(S(":scope > .FilterBucketBoxes"));
     let row = boxes.querySelector(":scope > [data-ltt-filter]");
     if (!row) {
       const model = steamBoxes.querySelector(S(":scope > .Row"));
       if (!model) return;
       row = model.cloneNode(true);
+      stripFocus(row);
       row.setAttribute("data-ltt-filter", "");
       const label = row.querySelector(".DialogToggle_Label span") || row.querySelector(".DialogToggle_Label");
       if (label) label.textContent = "LuaTools games";

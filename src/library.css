@@ -11,7 +11,7 @@
 .SharedLibrary.ltt-shared { font-size: 0 !important; line-height: 0; color: transparent !important; display: flex; align-items: center; }
 .SharedLibrary.ltt-shared > * { display: none !important; }
 .SharedLibrary.ltt-shared::before {
-  content: "ADDED VIA LUATOOLS"; display: inline-block; padding: 4px 12px; border-radius: 999px;
+  content: "ADDED VIA LUATOOLS"; display: inline-block; padding: 4px 12px; border-radius: var(--vf-btn-radius, 999px);
   background: var(--ltt-pill); box-shadow: var(--ltt-pill-edge), 0 0 10px rgb(190 160 240 / 0.25);
   color: var(--ltt-pill-text); font-size: 11px; font-weight: 700; letter-spacing: .08em; line-height: 16px; text-shadow: none;
 }
@@ -20,7 +20,7 @@
    Centred under the Play button (--ltt-play: its measured width, 164px in Steam's default look). */
 .ltt-row { display: flex; align-items: center; padding: 4px 20px 12px 0; }
 .ltt-pill {
-  display: inline-block; box-sizing: border-box; min-width: var(--ltt-play, 164px); padding: 4px 12px; border-radius: 999px; text-align: center; white-space: nowrap;
+  display: inline-block; box-sizing: border-box; min-width: var(--ltt-play, 164px); padding: 4px 12px; border-radius: var(--vf-btn-radius, 999px); text-align: center; white-space: nowrap;
   background: var(--ltt-pill); box-shadow: var(--ltt-pill-edge), 0 0 10px rgb(190 160 240 / 0.25);
   color: var(--ltt-pill-text); font-size: 11px; font-weight: 700; letter-spacing: .08em; line-height: 16px; text-shadow: none;
 }
@@ -41,7 +41,7 @@
 /* UNLOCK DLCS: filled while Lua DLC or SmokeAPI is on, or its menu is open */
 .ltt-dlc-btn[data-on] { background: var(--ltt-pill); color: var(--ltt-pill-text); box-shadow: var(--ltt-pill-edge); }
 .ltt-tool-btn {
-  appearance: none; flex: none; height: 24px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+  appearance: none; flex: none; height: 24px; padding: 0 12px; border-radius: var(--vf-btn-radius, 999px); cursor: pointer;
   border: 1px solid #a98ee0; background: rgb(169 142 224 / 0.14); color: #d9c8f7;
   font-family: inherit; font-size: 11px; font-weight: 700; letter-spacing: .08em; line-height: 22px; text-shadow: none;
   transition: background .15s, color .15s, box-shadow .15s;
@@ -60,7 +60,7 @@
 .ltt-fix { padding: 8px 0; border-top: 1px solid rgb(169 142 224 / 0.18); }
 .ltt-fix:first-of-type { border-top: none; }
 .ltt-fix-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.ltt-fix-tag { --tag: #a98ee0; padding: 1px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .05em;
+.ltt-fix-tag { --tag: #a98ee0; padding: 1px 8px; border-radius: var(--vf-btn-radius-sm, 999px); font-size: 10px; font-weight: 700; letter-spacing: .05em;
   color: #fff; background: color-mix(in srgb, var(--tag) 55%, transparent); border: 1px solid var(--tag); }
 .ltt-fix-title { font-weight: 600; color: #eee8f8; }
 .ltt-fix-date { color: #8f88a3; }
@@ -94,7 +94,7 @@
    and under that banner when there is one */
 .ltt-card {
   position: absolute; z-index: 5; top: -2px; left: 50%; translate: -50% 0; pointer-events: none;
-  padding: 2px 12px; border-radius: 999px; white-space: nowrap;
+  padding: 2px 12px; border-radius: var(--vf-btn-radius, 999px); white-space: nowrap;
   background: var(--ltt-pill); box-shadow: var(--ltt-pill-edge), 0 1px 8px rgb(0 0 0 / 0.45);
   color: var(--ltt-pill-text); font-size: 10px; font-weight: 700; letter-spacing: .5px; line-height: 20px; text-shadow: none;
 }
@@ -115,7 +115,7 @@
 .GameListEntryContainer[data-ltt] > .StatusIcon:not(:empty)::before { display: none; }
 .GameListEntryContainer[data-ltt].CloudError > .StatusIcon svg { color: #bfa6f0 !important; }
 .GameListEntryContainer[data-ltt].CloudError > .StatusIcon svg path[fill="#FFC82C"] { fill: #a98ee0 !important; }
-.GameListEntryContainer[data-ltt].CloudError .DownloadProgress { color: #c3aef0 !important; }
+.GameListEntryContainer[data-ltt].CloudError .DownloadProgress { color: #b79ae8 !important; filter: none !important; }
 
 /* UNLOCK DLCS menu (library.js openDlcMenu): in the window's body, placed under the button */
 .ltt-menu {
@@ -124,66 +124,17 @@
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.55), 0 0 12px rgb(190 160 240 / 0.15);
 }
 .ltt-menu-item {
-  appearance: none; display: block; width: 100%; padding: 8px 14px; border: none; border-radius: 999px; cursor: pointer;
+  appearance: none; display: block; width: 100%; padding: 8px 14px; border: none; border-radius: var(--vf-btn-radius, 999px); cursor: pointer;
   background: transparent; color: #eee8f8; font-family: inherit; text-align: left;
 }
 .ltt-menu-item:hover:not(:disabled), .ltt-menu-item:focus-visible { background: rgb(169 142 224 / 0.2); outline: none; }
 .ltt-menu-item:disabled { cursor: progress; opacity: .6; }
 .ltt-menu-head { display: flex; align-items: center; gap: 8px; }
 .ltt-menu-label { font-size: 13px; font-weight: 700; letter-spacing: .04em; }
-.ltt-menu-on { padding: 0 7px; border-radius: 999px; background: var(--ltt-pill); color: var(--ltt-pill-text);
+.ltt-menu-on { padding: 0 7px; border-radius: var(--vf-btn-radius-sm, 999px); background: var(--ltt-pill); color: var(--ltt-pill-text);
   font-size: 10px; font-weight: 700; letter-spacing: .08em; line-height: 16px; }
 .ltt-menu-desc { margin-top: 3px; color: #a79fbb; font-size: 11px; line-height: 1.35; }
 
-/* Lua DLC: LuaTools' "Select Download Source" popup, in LuaTools' default colours so it looks like the store one */
-.ltt-lt-overlay {
-  position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center;
-  background: rgb(0 0 0 / 0.8); backdrop-filter: blur(12px);
-}
-.ltt-lt-modal {
-  width: 520px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 28px 32px; border-radius: 16px;
-  background: linear-gradient(135deg, #1b2838 0%, #2a475e 100%); color: #fff; border: 1px solid #66c0f4;
-  box-shadow: 0 24px 80px rgba(0,0,0,.65), 0 0 0 1px rgba(102,192,244,0.3); animation: ltt-lt-up .12s ease-out;
-}
-@keyframes ltt-lt-up { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
-.ltt-lt-title { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; font-size: 20px; font-weight: 600; color: #fff; }
-.ltt-lt-title-icon { display: flex; color: #66c0f4; }
-.ltt-lt-list { margin-bottom: 16px; }
-.ltt-lt-list:empty { margin-bottom: 0; }
-.ltt-lt-item {
-  display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; margin-bottom: 8px;
-  background: rgba(102,192,244,0.1); border: 1px solid rgba(102,192,244,0.3); border-radius: 6px; transition: all .15s;
-}
-.ltt-lt-item[data-clickable] { cursor: pointer; }
-.ltt-lt-item[data-clickable]:hover { border-color: #66c0f4; }
-.ltt-lt-name { font-size: 14px; font-weight: 500; color: #c7d5e0; }
-.ltt-lt-badge { display: flex; align-items: center; gap: 6px; font-size: 13px; }
-.ltt-lt-icon { display: flex; }
-.ltt-lt-status { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px;
-  font-size: 14px; line-height: 1.4; color: #c7d5e0; text-align: center; }
-.ltt-lt-status:empty { display: none; }
-.ltt-lt-spin { flex: none; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%;
-  border: 2px solid currentColor; border-right-color: transparent; animation: ltt-lt-spin 1s linear infinite; }
-@keyframes ltt-lt-spin { to { transform: rotate(360deg); } }
-.ltt-lt-progress { position: relative; height: 20px; margin-top: 12px; overflow: hidden; border-radius: 4px;
-  background: rgba(0,0,0,0.3); border: 1px solid #66c0f4; }
-.ltt-lt-bar { height: 100%; width: 0%; background: linear-gradient(135deg, #66c0f4 0%, #a4d7f5 100%);
-  transition: width .3s ease; box-shadow: 0 0 10px rgba(102,192,244,0.4); }
-.ltt-lt-bar[data-indeterminate] { opacity: .6; }
-.ltt-lt-percent { margin-top: 8px; font-size: 12px; color: #c7d5e0; }
-.ltt-lt-note { margin-top: 14px; padding: 8px 12px; border-radius: 6px; font-size: 13px; line-height: 1.4;
-  color: #d9c8f7; background: rgb(169 142 224 / 0.14); border: 1px solid rgb(169 142 224 / 0.45); }
-.ltt-lt-note[hidden] { display: none; }
-.ltt-lt-note[data-err] { color: #ffc4bd; background: rgb(224 122 112 / 0.15); border-color: #e07a70; }
-.ltt-lt-buttons { display: flex; justify-content: center; gap: 8px; margin-top: 20px; }
-.ltt-lt-btn {
-  appearance: none; padding: 12px 24px; border-radius: 999px; cursor: pointer; font-family: inherit;
-  background: #2a475e; border: 2px solid rgba(102,192,244,0.5); color: #fff; font-size: 15px; font-weight: 600;
-  letter-spacing: .3px; box-shadow: 0 2px 8px rgba(102,192,244,0.4); transition: all .3s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.ltt-lt-btn:hover:not(:disabled) { background: rgba(68, 112, 153, 0.86); transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(102,192,244,0.6); border-color: rgba(102,192,244,0.8); }
-.ltt-lt-btn:disabled { cursor: progress; opacity: .6; }
 
 /* Library Filters: the search box's "LuaTools games x" tag takes the "Search by type" prompt's place, as Steam's own
    tags do (library.js tagSearchBox) */
@@ -198,4 +149,9 @@
 }
 
 /* fully round buttons: themes (Vintage Fog) force a rounded-square radius on every button with !important */
-html body .ltt-tool-btn.ltt-tool-btn.ltt-tool-btn.ltt-tool-btn, html body .ltt-menu-item.ltt-menu-item.ltt-menu-item.ltt-menu-item, html body .ltt-lt-btn.ltt-lt-btn.ltt-lt-btn.ltt-lt-btn { border-radius: 999px !important; }
+html body .ltt-tool-btn.ltt-tool-btn.ltt-tool-btn.ltt-tool-btn, html body .ltt-menu-item.ltt-menu-item.ltt-menu-item.ltt-menu-item, html body .ltt-lt-btn.ltt-lt-btn.ltt-lt-btn.ltt-lt-btn { border-radius: var(--vf-btn-radius, 999px) !important; }
+
+/* the search-box tag's x: Steam sizes it through its own tag classes; this keeps it small whatever classes it got */
+[data-ltt-tag] svg { width: 10px; height: 10px; margin-inline-start: 4px; opacity: 0.3; cursor: pointer; }
+[data-ltt-tag] svg:hover { opacity: 1; }
+[data-ltt-tag] { cursor: default; }

@@ -40,23 +40,28 @@ ${body}
 }
 
 const frontend = `
-const LIBRARY_CSS = ${JSON.stringify(read("library.css"))};
+const LIBRARY_CSS = ${JSON.stringify(read("library.css") + "\n" + read("addpopup.css"))};
 const SETTINGS_CSS = ${JSON.stringify(read("settings.css"))};
 ${read("backend.js")}
+${read("addpopup.js")}
 ${read("library.js")}
+${read("bigpicture.js")}
 ${read("settings.js")}
 // one startLibrary per main window ("SP Desktop_uid0"); Steam recreates it on some reloads
 const MAIN_WINDOW = "SP Desktop_uid0";
 const running = new Map();
 function attach(popup) {
-  if (!popup || popup.m_strName !== MAIN_WINDOW || !popup.m_popup) return;
+  if (!popup || !popup.m_popup) return;
+  const big = /BPM/.test(popup.m_strName || ""); // Big Picture mode window: its own filter card (src/bigpicture.js)
+  if (popup.m_strName !== MAIN_WINDOW && !big) return;
   running.get(popup.m_popup)?.();
-  running.set(popup.m_popup, startLibrary(popup.m_popup));
+  running.set(popup.m_popup, big ? startBigPicture(popup.m_popup) : startLibrary(popup.m_popup));
 }
 exports.default = async function () {
   watchStplugin(); // the stplug-in app ids LuaTools added, for detection
   while (typeof g_PopupManager === "undefined") await new Promise((r) => setTimeout(r, 100));
   attach(g_PopupManager.GetExistingPopup(MAIN_WINDOW));
+  g_PopupManager.m_mapPopups?.forEach?.((popup) => { if (/BPM/.test(popup?.m_strName || "")) attach(popup); });
   g_PopupManager.AddPopupCreatedCallback(attach);
   watchDownloads(); // once for the whole client, not per window
   watchCollection(); // the LuaTools collection, when it is turned on in the settings
@@ -65,7 +70,8 @@ exports.default = async function () {
 `;
 
 const webkit = `
-const STORE_CSS = ${JSON.stringify(read("store.css"))};
+const STORE_CSS = ${JSON.stringify(read("store.css") + "\n" + read("addpopup.css"))};
+${read("addpopup.js")}
 ${read("store.js")}
 exports.default = async function () {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startStore);

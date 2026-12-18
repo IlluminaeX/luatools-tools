@@ -1,0 +1,49 @@
+/* Lua DLC: LuaTools' "Select Download Source" popup, in LuaTools' default colours so it looks like the store one */
+.ltt-lt-overlay {
+  position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center;
+  background: rgb(0 0 0 / 0.8); backdrop-filter: blur(12px);
+}
+.ltt-lt-modal {
+  width: 520px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 28px 32px; border-radius: 16px;
+  background: linear-gradient(135deg, #1b2838 0%, #2a475e 100%); color: #fff; border: 1px solid #66c0f4;
+  box-shadow: 0 24px 80px rgba(0,0,0,.65), 0 0 0 1px rgba(102,192,244,0.3); animation: ltt-lt-up .12s ease-out;
+}
+@keyframes ltt-lt-up { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ltt-lt-title { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; font-size: 20px; font-weight: 600; color: #fff; }
+.ltt-lt-title-icon { display: flex; color: #66c0f4; }
+.ltt-lt-list { margin-bottom: 16px; }
+.ltt-lt-list:empty { margin-bottom: 0; }
+.ltt-lt-item {
+  display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; margin-bottom: 8px;
+  background: rgba(102,192,244,0.1); border: 1px solid rgba(102,192,244,0.3); border-radius: 6px; transition: all .15s;
+}
+.ltt-lt-item[data-clickable] { cursor: pointer; }
+.ltt-lt-item[data-clickable]:hover { border-color: #66c0f4; }
+.ltt-lt-name { font-size: 14px; font-weight: 500; color: #c7d5e0; }
+.ltt-lt-badge { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.ltt-lt-icon { display: flex; }
+.ltt-lt-status { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px;
+  font-size: 14px; line-height: 1.4; color: #c7d5e0; text-align: center; }
+.ltt-lt-status:empty { display: none; }
+.ltt-lt-spin { flex: none; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent; animation: ltt-lt-spin 1s linear infinite; }
+@keyframes ltt-lt-spin { to { transform: rotate(360deg); } }
+.ltt-lt-progress { position: relative; height: 20px; margin-top: 12px; overflow: hidden; border-radius: 4px;
+  background: rgba(0,0,0,0.3); border: 1px solid #66c0f4; }
+.ltt-lt-bar { height: 100%; width: 0%; background: linear-gradient(135deg, #66c0f4 0%, #a4d7f5 100%);
+  transition: width .3s ease; box-shadow: 0 0 10px rgba(102,192,244,0.4); }
+.ltt-lt-bar[data-indeterminate] { opacity: .6; }
+.ltt-lt-percent { margin-top: 8px; font-size: 12px; color: #c7d5e0; }
+.ltt-lt-note { margin-top: 14px; padding: 8px 12px; border-radius: 6px; font-size: 13px; line-height: 1.4;
+  color: #d9c8f7; background: rgb(169 142 224 / 0.14); border: 1px solid rgb(169 142 224 / 0.45); }
+.ltt-lt-note[hidden] { display: none; }
+.ltt-lt-note[data-err] { color: #ffc4bd; background: rgb(224 122 112 / 0.15); border-color: #e07a70; }
+.ltt-lt-buttons { display: flex; justify-content: center; gap: 8px; margin-top: 20px; }
+.ltt-lt-btn {
+  appearance: none; padding: 12px 24px; border-radius: var(--vf-btn-radius, 999px); cursor: pointer; font-family: inherit;
+  background: #2a475e; border: 2px solid rgba(102,192,244,0.5); color: #fff; font-size: 15px; font-weight: 600;
+  letter-spacing: .3px; box-shadow: 0 2px 8px rgba(102,192,244,0.4); transition: all .3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.ltt-lt-btn:hover:not(:disabled) { background: rgba(68, 112, 153, 0.86); transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(102,192,244,0.6); border-color: rgba(102,192,244,0.8); }
+.ltt-lt-btn:disabled { cursor: progress; opacity: .6; }
