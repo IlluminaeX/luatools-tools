@@ -1006,6 +1006,7 @@ function syncTools(row, details) {
   if (readdButton.disabled !== !!s.busy) readdButton.disabled = !!s.busy;
   setText(drmButton, s.busy === "drm" ? "REMOVING DRM…" : "REMOVE DRM");
   setText(gbeButton, s.busy === "gbe" ? (applied === true ? "REMOVING…" : "APPLYING…") : applied === true ? "REMOVE GOLDBERG" : "APPLY GOLDBERG");
+  gbeButton.toggleAttribute("data-on", applied === true);
   const gbeTitle = applied === true
     ? "Put the game's own steam_api DLL back and delete the steam_settings folder this plugin made"
     : "Replace the game's steam_api DLL with the Goldberg emulator (gbe_fork), using the options on the plugin's settings page. The original is kept as .bak";

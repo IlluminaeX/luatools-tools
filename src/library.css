@@ -69,6 +69,7 @@
 .ltt-fix-desc { margin-top: 4px; color: #a79fbb; line-height: 1.4; }
 /* Online fix: filled while it's on */
 .ltt-fixes-btn[data-on],
+.ltt-gbe-btn[data-on],
 .ltt-fix-btn[data-on] { background: var(--ltt-pill); color: var(--ltt-pill-text); box-shadow: var(--ltt-pill-edge); }
 /* Remove from LuaTools: red while it waits for the confirming click */
 .ltt-lua-btn[data-armed] { border-color: #e07a70; background: rgb(224 122 112 / 0.2); color: #ffc4bd; }

@@ -197,7 +197,7 @@ function startBigPicture(win) {
     if (lt) line1.push(h("span", { key: "pill", className: "ltt-pill" }, "ADDED VIA LUATOOLS"));
     if (lt && installed) {
       line1.push(btn("drm", s.busy === "drm" ? "REMOVING DRM…" : "REMOVE DRM", { disabled: busy, run: () => removeDrm(appid, box) }));
-      line1.push(btn("gbe", s.busy === "gbe" ? (applied === true ? "REMOVING…" : "APPLYING…") : applied === true ? "REMOVE GOLDBERG" : "APPLY GOLDBERG", { disabled: busy || applied === "pending", run: () => toggleGoldberg(appid, box) }));
+      line1.push(btn("gbe", s.busy === "gbe" ? (applied === true ? "REMOVING…" : "APPLYING…") : applied === true ? "REMOVE GOLDBERG" : "APPLY GOLDBERG", { on: applied === true, disabled: busy || applied === "pending", run: () => toggleGoldberg(appid, box) }));
     }
     if (showDlc) {
       const using = [loOn && "LUA", smokeOn && "SMOKEAPI"].filter(Boolean).join(" + ");
