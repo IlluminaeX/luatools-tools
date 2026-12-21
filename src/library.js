@@ -100,6 +100,7 @@ async function loadCollectionOptions() {
 }
 // also called by the settings page after saving
 function setCollectionOptions(options) {
+  if (options?.cardStyle) { cardStyle = options.cardStyle === "pill" ? "pill" : "outline"; outlineWidth = Math.max(1, Math.min(6, Number(options.outlineWidth) || 3)); listeners.forEach((fn) => fn()); }
   if (options?.afterUpdate) afterUpdateMode = options.afterUpdate; // the settings page passes the options it saved
   collectionOptions = { enabled: !!options?.collection && !!options?.collectionId, id: options?.collectionId || "" };
   scheduleCollectionSync(0);
@@ -232,6 +233,33 @@ function prefetch() {
 //  - APPLY GOLDBERG / REMOVE GOLDBERG: puts the Goldberg emulator (gbe_fork) in place of the game's steam_api DLLs,
 //    with the options from the plugin's settings page and the game's achievements as Steam lists them, or undoes that.
 // State is kept per app, not on the buttons, so it survives Steam redrawing the page or switching games mid-job.
+// marks one library card / tile: a purple outline on the card itself (library.css [data-ltt-lua], follows Steam's hover tilt)
+// or the LUATOOLS pill beside it, by the "card style" setting. The card's parent gets data-ltt-tile for the pill.
+function cardMark(doc, box, parent, wanted) {
+  const outline = cardStyle !== "pill";
+  if (box.hasAttribute("data-ltt-lua") !== (wanted && outline)) box.toggleAttribute("data-ltt-lua", wanted && outline);
+  // the outline is an element inside the card (Steam uses the card's own ::after, in Big Picture too)
+  const ring = box.querySelector(":scope > .ltt-outline");
+  if (wanted && outline && !ring) { const r = doc.createElement("span"); r.className = "ltt-outline"; box.appendChild(r); }
+  else if ((!wanted || !outline) && ring) ring.remove();
+  let pill = parent.querySelector(":scope > .ltt-card");
+  if (wanted && !outline && !pill) {
+    pill = doc.createElement("span");
+    pill.className = "ltt-card";
+    pill.textContent = "LUATOOLS";
+    parent.appendChild(pill);
+    parent.setAttribute("data-ltt-tile", "");
+  } else if ((!wanted || outline) && pill) {
+    pill.remove();
+    pill = null;
+    parent.removeAttribute("data-ltt-tile");
+  }
+  if (pill) {
+    pill.toggleAttribute("data-wide", hasSteamClass(box, "Landscape"));
+    pill.toggleAttribute("data-under-banner", !hasSteamClass(box, "Landscape") && !!parent.querySelector(S(":scope > .AppPortraitBannerContainer")));
+  }
+}
+
 const jobs = new Map(); // appid -> { busy: "drm" | "gbe" | undefined, kind: "ok" | "info" | "err", text }
 const goldberg = new Map(); // appid -> true / false (applied?) or "pending" while the backend answers
 
@@ -786,6 +814,7 @@ async function revertFix(appid, fix, folder) {
 // The game page also checks once per Steam session, for updates that happened while the plugin wasn't running.
 // Online fix (a launch option) and Lua DLC (the .lua) aren't touched by updates; Remove DRM has its own setting.
 let afterUpdateMode = "ask";
+let cardStyle = "outline", outlineWidth = 3; // settings: LuaTools cards get an outline or the LUATOOLS pill
 const undone = new Map(); // appid -> "pending" | { goldberg, smoke, fixes: [{ fixId, changed }] }
 const undoneDismissed = new Set(); // appids whose REAPPLY prompt was dismissed this session
 
@@ -1373,25 +1402,12 @@ function startLibrary(win) {
   // home cards: the card clips what sticks out, so the pill goes next to the card, in its parent.
   // Centred; on tall cards it sits under Steam's "New to Library" banner when there is one.
   function tagCards() {
+    doc.documentElement.style.setProperty("--ltt-ow", outlineWidth + "px");
     doc.querySelectorAll(S(".LibraryItemBox")).forEach((box) => {
       const wanted = luaToolsById(appidOf(box, 12));
       const parent = box.parentElement;
       if (!parent) return;
-      let pill = parent.querySelector(":scope > .ltt-card");
-      if (wanted && !pill) {
-        pill = doc.createElement("span");
-        pill.className = "ltt-card";
-        pill.textContent = "LUATOOLS";
-        parent.appendChild(pill);
-      } else if (!wanted && pill) {
-        pill.remove();
-        pill = null;
-      }
-      if (pill) {
-        const wide = hasSteamClass(box, "Landscape");
-        pill.toggleAttribute("data-wide", wide);
-        pill.toggleAttribute("data-under-banner", !wide && !!parent.querySelector(S(":scope > .AppPortraitBannerContainer")));
-      }
+      cardMark(doc, box, parent, wanted);
     });
   }
 
@@ -1492,6 +1508,9 @@ function startLibrary(win) {
     listeners.delete(onAnswer);
     clearTimeout(timer);
     style.remove();
+    doc.querySelectorAll(".ltt-outline").forEach((e) => e.remove());
+    doc.querySelectorAll("[data-ltt-lua]").forEach((e) => e.removeAttribute("data-ltt-lua"));
+    doc.querySelectorAll("[data-ltt-tile]").forEach((e) => e.removeAttribute("data-ltt-tile"));
     doc.querySelectorAll(".ltt-card, .ltt-row, [data-ltt-filter], [data-ltt-bucket], [data-ltt-tag]").forEach((e) => e.remove());
     doc.querySelectorAll("[data-ltt], [data-ltt-hide]").forEach((e) => { e.removeAttribute("data-ltt"); e.removeAttribute("data-ltt-hide"); });
     doc.querySelectorAll(".ltt-shared").forEach((e) => e.classList.remove("ltt-shared"));

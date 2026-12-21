@@ -74,6 +74,8 @@ function mountSettings(root) {
   // remove DRM automatically when a download finishes (library.js watchDownloads)
   const autoDrm = Object.fromEntries(["luatools", "all", "off"].map((v) => [v, el(doc, "input", { type: "radio", name: "ltt-autodrm", value: v })]));
   // put back what a game update undid (library.js afterUpdate / reapplyUndone)
+  const cardStyleInputs = Object.fromEntries(["outline", "pill"].map((v) => [v, el(doc, "input", { type: "radio", name: "ltt-cardstyle", value: v })]));
+  const outlineWidthInput = el(doc, "input.ltt-s-input", { type: "number", min: "1", max: "6", step: "1", value: "3", style: "flex: none; width: 64px;" });
   const afterUpdate = Object.fromEntries(["auto", "ask", "off"].map((v) => [v, el(doc, "input", { type: "radio", name: "ltt-afterupdate", value: v })]));
 
   const tools = el(doc, "div.ltt-s-tools");
@@ -185,6 +187,13 @@ function mountSettings(root) {
         check(autoDrm.all, "All games", "Every game Steam installs or updates, also ones you own."),
         check(autoDrm.off, "Off", "Only when you press REMOVE DRM on a game's page."))),
     el(doc, "section.ltt-s-section", {},
+      el(doc, "h2", { textContent: "LuaTools games in the library" }),
+      el(doc, "p.ltt-s-hint", { textContent: "How LuaTools games stand out on the library home cards and in Big Picture." }),
+      el(doc, "div.ltt-s-checks", {},
+        check(cardStyleInputs.outline, "Purple outline", "An outline around the card."),
+        check(cardStyleInputs.pill, "LUATOOLS pill", "A small pill at the top of the card, like Steam's New to Library banner.")),
+      el(doc, "label", { style: "display: flex; gap: 10px; align-items: center; margin-top: 12px;" }, outlineWidthInput, el(doc, "span", { textContent: "Outline thickness (1 to 6 px)" }))),
+    el(doc, "section.ltt-s-section", {},
       el(doc, "h2", { textContent: "After a game update" }),
       el(doc, "p.ltt-s-hint", { textContent: "A game update puts the game's own files back, which undoes Goldberg, SmokeAPI and lua.tools fixes. The plugin checks when a download finishes, and on a game's page." }),
       el(doc, "div.ltt-s-checks", {},
@@ -288,6 +297,8 @@ function mountSettings(root) {
     offline.checked = !!o.offline;
     (autoDrm[o.autoDrm] || autoDrm.luatools).checked = true;
     (afterUpdate[o.afterUpdate] || afterUpdate.ask).checked = true;
+    (cardStyleInputs[o.cardStyle] || cardStyleInputs.outline).checked = true;
+    outlineWidthInput.value = String(o.outlineWidth || 3);
     collectionOn.checked = !!o.collection;
     fillCollections(o.collectionId || "");
     syncOverlay();
@@ -332,11 +343,13 @@ function mountSettings(root) {
       options: { build: buildExperimental.checked ? "experimental" : "regular", overlay: overlay.checked, unlockDlc: unlockDlc.checked, achievements: achievements.checked, offline: offline.checked,
         autoDrm: Object.keys(autoDrm).find((v) => autoDrm[v].checked) || "luatools",
         afterUpdate: Object.keys(afterUpdate).find((v) => afterUpdate[v].checked) || "ask",
+        cardStyle: cardStyleInputs.pill.checked ? "pill" : "outline", outlineWidth: Math.max(1, Math.min(6, Math.round(Number(outlineWidthInput.value) || 3))),
         collection: collectionOn.checked && !!collectionId, collectionId },
     });
     if (r.success) {
       setCollectionOptions({ collection: collectionOn.checked && !!collectionId, collectionId, // library.js: sync now
-        afterUpdate: Object.keys(afterUpdate).find((v) => afterUpdate[v].checked) || "ask" });
+        afterUpdate: Object.keys(afterUpdate).find((v) => afterUpdate[v].checked) || "ask",
+        cardStyle: cardStyleInputs.pill.checked ? "pill" : "outline", outlineWidth: Math.max(1, Math.min(6, Math.round(Number(outlineWidthInput.value) || 3))) });
       if (collectionOn.checked) setTimeout(() => alive && fillCollections(collectionId), 1500); // counts after the sync
     }
     if (!alive) return;

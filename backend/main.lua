@@ -88,7 +88,7 @@ end
 -- options used when Goldberg is applied; "applied" remembers which games got it (appid -> { folder, dlls }).
 -- autoDrm: remove SteamStub DRM when a download finishes, for "luatools" games only, "all" games, or "off"
 -- collection / collectionId: keep every LuaTools game in that Steam collection (library.js syncCollection), off by default
-local DEFAULT_OPTIONS = { build = "regular", overlay = false, unlockDlc = true, achievements = true, offline = false, autoDrm = "luatools", collection = false, collectionId = "", afterUpdate = "ask" }
+local DEFAULT_OPTIONS = { build = "regular", overlay = false, unlockDlc = true, achievements = true, offline = false, autoDrm = "luatools", collection = false, collectionId = "", afterUpdate = "ask", cardStyle = "outline", outlineWidth = 3 }
 local AUTO_DRM = { off = true, luatools = true, all = true }
 -- afterUpdate: when a game update undoes Goldberg, SmokeAPI or a lua.tools fix, put it back by itself ("auto"),
 -- ask on the game page and in a notification ("ask"), or do nothing ("off")
@@ -102,6 +102,8 @@ local function load_settings()
     end
     if not AUTO_DRM[data.options.autoDrm] then data.options.autoDrm = DEFAULT_OPTIONS.autoDrm end
     if not AFTER_UPDATE[data.options.afterUpdate] then data.options.afterUpdate = DEFAULT_OPTIONS.afterUpdate end
+    if data.options.cardStyle ~= "pill" then data.options.cardStyle = "outline" end
+    data.options.outlineWidth = math.max(1, math.min(6, math.floor(data.options.outlineWidth + 0.5)))
     if type(data.applied) ~= "table" then data.applied = {} end
     return data
 end
@@ -344,6 +346,8 @@ function SaveSettings(payload)
         if settings.options.build ~= "experimental" then settings.options.build = "regular" end
         if not AUTO_DRM[settings.options.autoDrm] then settings.options.autoDrm = DEFAULT_OPTIONS.autoDrm end
         if not AFTER_UPDATE[settings.options.afterUpdate] then settings.options.afterUpdate = DEFAULT_OPTIONS.afterUpdate end
+        if settings.options.cardStyle ~= "pill" then settings.options.cardStyle = "outline" end
+        settings.options.outlineWidth = math.max(1, math.min(6, math.floor(settings.options.outlineWidth + 0.5)))
         settings.options.collectionId = settings.options.collectionId:gsub("%c", ""):sub(1, 128)
         if settings.options.collectionId == "" then settings.options.collection = false end
     end
