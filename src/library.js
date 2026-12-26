@@ -18,7 +18,7 @@ const STEAM_CLASSES = {
   FilterTag: "SearchFilterInput", FiltertagSpacer: "SearchFilterInput",
   FilterBucket: "FilterBucketLabel", PlayState: "FilterBucketLabel", FilterBucketLabel: "", FilterBucketBoxes: "",
   Row: "FilterBucketBoxes", AppDetailsMain: "", ReviewContainer: "", Spotlights: "",
-  LeftListSizableContainer: "", LibraryItemBox: "", Landscape: "LibraryItemBox", AppPortraitBannerContainer: "",
+  LeftListSizableContainer: "", LibraryItemBox: "", LibraryItemBoxSubscript: "LibraryItemBox", Landscape: "LibraryItemBox", AppPortraitBannerContainer: "",
   PlayBar: "", InnerContainer: "PlayBar", PlayButtonContainer: "",
   ActionRow: "ActionButtonAndStatusPanel", ActionButtonAndStatusPanel: "", PlaySection: "ActionRow",
 };
@@ -60,12 +60,14 @@ const NO_OWNER = "76561197960265728";
 const FAKE_PURCHASE_TIME = 1620699127;
 
 // The surest sign, whatever license the unlocker fakes: LuaTools keeps Steam\config\stplug-in\<appid>.lua for every
-// game it adds (backend LuaToolsAppIds). Read at start and every minute; LuaTools adds and removes take a Steam restart.
+// game it adds (backend LuaToolsAppIds). Read at start and every 2 s.
 const stplugin = new Set();
 const stpluginDlcOnly = new Set(); // .lua files without the game's own line (DLC ONLY): not LuaTools games
+let stpluginLoaded = false; // the first read is done (the collection sync and the Steam Cloud pass wait for it)
 async function loadStplugin() {
   try {
     const r = await callBackend("LuaToolsAppIds");
+    if (!r || !("ids" in r)) return; // the backend did not answer: keep the last list
     const ids = Array.isArray(r?.ids) ? r.ids.map(Number) : []; // an empty list arrives as {}
     const dlcOnly = Array.isArray(r?.dlcOnly) ? r.dlcOnly.map(Number) : []; // DLC-only .lua files: your own games
     const same = (set, list) => list.length === set.size && list.every((id) => set.has(id));
@@ -79,12 +81,109 @@ async function loadStplugin() {
     listeners.forEach((fn) => fn());
   } catch (e) { /* keep the last list */ } finally {
     if (!stpluginLoaded) { stpluginLoaded = true; scheduleCollectionSync(); }
+    cloudOffPass();
   }
 }
-let stpluginLoaded = false; // the collection sync waits for the first list
+
+// Option cloudOffNew: Steam Cloud is turned off ONCE for each LuaTools game the plugin sees for the first time (they have no
+// cloud license, so Steam only shows sync errors). Games already known are never touched: some games save in another place
+// while cloud is off (Trees Hate You: Steam\userdata\<id>\<appid>\remote with cloud on, LocalLow with it off), so turning it
+// off on a game with progress hides that progress. "Seen" ids live in localStorage; while the option is off every game
+// counts as seen, so only games added after it is turned on are changed.
+// Cloud goes back ON (cloudOffByUs, only games this plugin turned off) when the game stops being a LuaTools game: removed from
+// LuaTools, or trimmed to DLC only (Lua DLC), where the game itself is your own. The list is read every 2 s, and a game must stay
+// new for CLOUD_WAIT.on / gone for CLOUD_WAIT.back before it is changed, so a half-written .lua or a failed read changes nothing.
+let cloudOffNew = false, cloudOptionsLoaded = false;
+const CLOUD_SEEN_KEY = "luatools-tools.cloudSeen";
+const CLOUD_OFF_KEY = "luatools-tools.cloudOffByUs";
+const CLOUD_WAIT = { on: 1500, back: 10000 };
+const cloudPending = new Map(); // "on:<appid>" / "back:<appid>" -> when it was first noticed
+const cloudBusy = new Set(); // appids being changed right now
+function cloudRead(key) {
+  try { return new Set(JSON.parse(localStorage.getItem(key) || "[]") || []); } catch (e) { return new Set(); }
+}
+function cloudMark(key, id, on) { // read again each time: changes run side by side
+  const set = cloudRead(key);
+  if (on) set.add(id); else set.delete(id);
+  try { localStorage.setItem(key, JSON.stringify([...set])); } catch (e) { /* ignore */ }
+}
+function cloudWaited(key, ms) {
+  if (!cloudPending.has(key)) cloudPending.set(key, Date.now());
+  return Date.now() - cloudPending.get(key) >= ms;
+}
+// true once Steam reports the wanted state. The details are asked for, so the game's page doesn't have to be opened first.
+async function cloudSet(id, enabled) {
+  for (let i = 0; i < 3; i++) {
+    const d = await freshDetails(id);
+    if (d && d.bCloudEnabledForApp === enabled) return true;
+    if (d) window.SteamClient?.Apps?.ToggleAppSteamCloudEnabled?.(id, enabled);
+    await pause(1000);
+  }
+  return (await freshDetails(id))?.bCloudEnabledForApp === enabled;
+}
+async function cloudTurnOff(id) {
+  cloudBusy.add(id);
+  try {
+    const before = await freshDetails(id);
+    if (!before) return; // no details yet: the next pass tries again
+    if (before.bCloudEnabledForApp === true) {
+      cloudMark(CLOUD_OFF_KEY, id, true);
+      if (!(await cloudSet(id, false))) console.warn("[LuaTools Tools] could not turn off Steam Cloud for", id);
+    }
+    cloudMark(CLOUD_SEEN_KEY, id, true);
+    cloudPending.delete("on:" + id);
+  } catch (e) { console.warn("[LuaTools Tools] could not turn off Steam Cloud for", id, e); } finally { cloudBusy.delete(id); }
+}
+async function cloudTurnBackOn(id) {
+  cloudBusy.add(id);
+  try {
+    if (await cloudSet(id, true)) {
+      cloudMark(CLOUD_OFF_KEY, id, false);
+      cloudMark(CLOUD_SEEN_KEY, id, false); // added again later: treated as a new game
+    }
+  } catch (e) { console.warn("[LuaTools Tools] could not turn Steam Cloud back on for", id, e); } finally {
+    cloudPending.delete("back:" + id); // when it failed, try again after another wait
+    cloudBusy.delete(id);
+  }
+}
+function cloudOffPass() {
+  if (!stpluginLoaded || !cloudOptionsLoaded) return;
+  const first = localStorage.getItem(CLOUD_SEEN_KEY) === null;
+  if (first && cloudOffNew && !stplugin.size) return; // a failed first read would make every existing game look new later
+  const seen = cloudRead(CLOUD_SEEN_KEY);
+  // 1. games this plugin turned cloud off for that are no longer LuaTools games (an empty list is more likely a failed read)
+  cloudRead(CLOUD_OFF_KEY).forEach((id) => {
+    if (stplugin.has(id)) { cloudPending.delete("back:" + id); return; }
+    if (cloudBusy.has(id) || !cloudWaited("back:" + id, stplugin.size ? CLOUD_WAIT.back : 60000)) return;
+    cloudTurnBackOn(id);
+  });
+  // 2. known without a change: everything while the option is off or on the very first run, and DLC-only games (your own license)
+  const known = [...stpluginDlcOnly, ...(cloudOffNew && !first ? [] : stplugin)].filter((id) => !seen.has(id) && !cloudBusy.has(id));
+  if (known.length || first) {
+    known.forEach((id) => seen.add(id));
+    try { localStorage.setItem(CLOUD_SEEN_KEY, JSON.stringify([...seen])); } catch (e) { /* ignore */ }
+  }
+  // 3. new LuaTools games
+  if (!cloudOffNew || first) return;
+  stplugin.forEach((id) => {
+    if (seen.has(id) || cloudBusy.has(id)) return;
+    if (luaAdding.has(id)) return; // Lua DLC is adding it and trims the game itself right after
+    if (!window.appStore?.GetAppOverviewByAppID?.(id)) return; // not in the library yet: Steam has no real cloud setting for it
+    if (cloudWaited("on:" + id, CLOUD_WAIT.on)) cloudTurnOff(id);
+  });
+}
+
+// every 2 s (about 6 ms a read), never two reads at once: the backend is busy for a while when it runs a script
 function watchStplugin() {
-  loadStplugin();
-  setInterval(() => { loadStplugin(); scheduleCollectionSync(); }, 60000);
+  let reading = false;
+  const read = async () => {
+    if (reading) return;
+    reading = true;
+    try { await loadStplugin(); } finally { reading = false; }
+  };
+  read();
+  setInterval(read, 2000);
+  setInterval(scheduleCollectionSync, 60000);
 }
 
 // LuaTools collection (settings page, off by default): every LuaTools game is put in the chosen Steam collection,
@@ -101,6 +200,7 @@ async function loadCollectionOptions() {
 // also called by the settings page after saving
 function setCollectionOptions(options) {
   if (options?.cardStyle) { cardStyle = options.cardStyle === "pill" ? "pill" : "outline"; outlineWidth = Math.max(1, Math.min(6, Number(options.outlineWidth) || 3)); listeners.forEach((fn) => fn()); }
+  if (options && "cloudOffNew" in options) { cloudOffNew = !!options.cloudOffNew; cloudOptionsLoaded = true; cloudOffPass(); }
   if (options?.afterUpdate) afterUpdateMode = options.afterUpdate; // the settings page passes the options it saved
   collectionOptions = { enabled: !!options?.collection && !!options?.collectionId, id: options?.collectionId || "" };
   scheduleCollectionSync(0);
@@ -240,8 +340,15 @@ function cardMark(doc, box, parent, wanted) {
   if (box.hasAttribute("data-ltt-lua") !== (wanted && outline)) box.toggleAttribute("data-ltt-lua", wanted && outline);
   // the outline is an element inside the card (Steam uses the card's own ::after, in Big Picture too)
   const ring = box.querySelector(":scope > .ltt-outline");
-  if (wanted && outline && !ring) { const r = doc.createElement("span"); r.className = "ltt-outline"; box.appendChild(r); }
-  else if ((!wanted || !outline) && ring) ring.remove();
+  let ringEl = ring;
+  if (wanted && outline && !ring) { ringEl = doc.createElement("span"); ringEl.className = "ltt-outline"; box.appendChild(ringEl); }
+  else if ((!wanted || !outline) && ring) { ring.remove(); ringEl = null; }
+  // Big Picture hangs the date bar (LibraryItemBoxSubscript) 24px below the card box: the outline has to reach it.
+  // An attribute on the outline, not a class on the card (Steam rewrites the card classes on controller focus).
+  if (ringEl) {
+    const sub = !!box.querySelector(S(":scope > .LibraryItemBoxSubscript"));
+    if (ringEl.hasAttribute("data-sub") !== sub) ringEl.toggleAttribute("data-sub", sub);
+  }
   let pill = parent.querySelector(":scope > .ltt-card");
   if (wanted && !outline && !pill) {
     pill = doc.createElement("span");

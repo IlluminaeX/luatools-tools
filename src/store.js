@@ -23,11 +23,62 @@ const luaToolsApp = async (payload) => {
     return { success: false, unreachable: true, error: "The LuaTools app didn't answer. Is LuaTools running?" };
   }
 };
+// Option hideAddedPopup: LuaTools' "Added Games" popup (once per Steam start, any store page). It is kept invisible until the
+// option is known, so it never flashes; when hidden, its own Dismiss is pressed, so LuaTools empties the list as usual.
+async function hideAddedGames() {
+  if (location.hostname !== "store.steampowered.com") return;
+  const POPUP = ".luatools-loadedapps-overlay";
+  const style = document.createElement("style");
+  style.textContent = POPUP + " { display: none !important; }";
+  document.documentElement.append(style);
+  let hide = false;
+  try {
+    const answer = await Promise.race([
+      window.Millennium.callServerMethod("luatools-tools", "StoreOptions", {}),
+      new Promise((resolve) => setTimeout(resolve, 3000, null)),
+    ]);
+    hide = (typeof answer === "string" ? JSON.parse(answer) : answer)?.hideAddedPopup === true;
+  } catch (e) { /* no answer: leave LuaTools' popup alone */ }
+  if (!hide) { style.remove(); return; }
+  const dismiss = () => document.querySelector(POPUP + " a.luatools-btn")?.click();
+  dismiss();
+  new MutationObserver(dismiss).observe(document.body, { childList: true }); // LuaTools adds it straight to the body
+}
+
 function startStore() {
   const match = location.hostname === "store.steampowered.com" && location.pathname.match(/^\/app\/(\d+)/);
   if (!match) return;
   const appid = Number(match[1]);
   const BOX_ID = "ltt-play-now";
+
+  // LuaTools' own "Select Download Source" popup sometimes spins on "Checking availability..." for good: the app answers
+  // "not checking, nothing loaded" (its check got lost), and only reloading the page started it again. Every second, look
+  // for that popup; after 8 s ask the app, and if it really is idle send the add request again (twice), then show an error.
+  let stuckSince = 0, stuckTries = 0, stuckBusy = false;
+  setInterval(async () => {
+    const overlay = document.querySelector(".luatools-overlay");
+    const statusBox = overlay && overlay.querySelector(".luatools-status");
+    const list = overlay && overlay.querySelector(".luatools-api-list");
+    if (!statusBox || !statusBox.querySelector(".fa-spinner") || (list && list.children.length)) { stuckSince = 0; if (!overlay) stuckTries = 0; return; }
+    if (!stuckSince) stuckSince = Date.now();
+    if (Date.now() - stuckSince < 8000 || stuckBusy) return;
+    stuckBusy = true;
+    try {
+      const st = await luaToolsApp({ action: "status", appid });
+      if (!st || st.success === false || st.checking || st.sourcesLoaded || st.installed || st.installStatus || (Array.isArray(st.sources) && st.sources.length)) { stuckSince = Date.now(); return; }
+      if (stuckTries < 2) {
+        stuckTries++;
+        stuckSince = Date.now();
+        const nameEl = document.getElementById("appHubAppName");
+        await luaToolsApp({ action: "add", appid, name: nameEl ? nameEl.textContent.trim() : "" });
+      } else {
+        const span = statusBox.querySelector("span");
+        statusBox.querySelector(".fa-spinner").style.display = "none";
+        if (span) span.textContent = "LuaTools did not start checking sources. Close this and try again.";
+        stuckSince = 0;
+      }
+    } finally { stuckBusy = false; }
+  }, 1000);
 
   let asked = false;
   function askLuaTools() {
@@ -152,6 +203,85 @@ function startStore() {
     window.addEventListener("resize", toEdge);
     setTimeout(toEdge, 1500);
   }
+
+  // ---- "View in Library" next to Close in LuaTools' own popup, once the game is added ----
+  // Finished = LuaTools replaced the title (its cloud icon is gone) and the app says installed; no text is compared, since
+  // LuaTools translates its popup. The button is a copy of LuaTools' own, so it follows LuaTools' theme.
+  let viewBusy = false;
+  setInterval(async () => {
+    const overlay = document.querySelector(".luatools-overlay");
+    const close = overlay && overlay.querySelector(".luatools-hide-btn");
+    const title = overlay && overlay.querySelector(".luatools-title");
+    if (!close || !title || title.querySelector("i") || overlay.querySelector(".ltt-view-btn") || viewBusy) return;
+    viewBusy = true;
+    try {
+      const st = await luaToolsApp({ action: "status", appid });
+      if (!st || !(st.installed || st.installStatus) || !close.isConnected || overlay.querySelector(".ltt-view-btn")) return;
+      const view = close.cloneNode(false);
+      view.classList.remove("luatools-hide-btn");
+      view.classList.add("ltt-view-btn");
+      const label = document.createElement("span");
+      label.textContent = "View in Library";
+      view.append(label);
+      view.addEventListener("click", async (e) => {
+        e.preventDefault();
+        if (view.dataset.busy) return;
+        view.dataset.busy = "1";
+        const status = overlay.querySelector(".luatools-status");
+        const opened = await openInLibrary(appid, overlay, (text) => { if (status) status.textContent = text; });
+        delete view.dataset.busy;
+        if (opened) close.click();
+      });
+      close.before(view);
+      window.GamepadNav?.scanElements?.();
+    } finally { viewBusy = false; }
+  }, 500);
+
+  // ---- always-there ADD VIA LUATOOLS button (desktop store pages) ----
+  // LuaTools' own button (next to Community Hub) sometimes never appears or vanishes when Steam redraws that bar. When none
+  // has been there for 3 s, this one takes its place with the same look (Steam's blue button classes) and does the same job
+  // (always "Add via LuaTools", also for a game that is already added, where it adds it again like LuaTools' own button);
+  // it is removed again the moment LuaTools' own button is back, so there are never two.
+  const FALLBACK_ID = "ltt-lt-fallback";
+  let missingSince = 0, fbState = null, fbAt = 0, fbBusy = false;
+  const ownLuaToolsButton = () => document.querySelector("a.luatools-button, a.btn_medium.luatools");
+  async function fallbackButton() {
+    if (isBigPicture() || fbBusy) return;
+    const bar = document.querySelector(".apphub_OtherSiteInfo");
+    const mine = document.getElementById(FALLBACK_ID);
+    if (!bar || ownLuaToolsButton() || document.querySelector(".luatools-overlay")) {
+      missingSince = 0;
+      if (mine && ownLuaToolsButton()) mine.remove();
+      return;
+    }
+    if (!missingSince) missingSince = Date.now();
+    if (Date.now() - missingSince < 3000) return;
+    if (!fbState || Date.now() - fbAt > 5000) {
+      fbBusy = true;
+      try { const has = await luaToolsApp({ action: "has", appid }); fbState = has && has.success === true ? (has.exists ? "added" : "new") : null; fbAt = Date.now(); } finally { fbBusy = false; }
+    }
+    if (!fbState) { if (mine) mine.remove(); return; } // LuaTools app not running: nothing to offer
+    if (document.querySelector(".game_area_already_owned")) { if (mine) mine.remove(); return; }
+    let btn = mine;
+    if (!btn) {
+      btn = document.createElement("a");
+      btn.id = FALLBACK_ID;
+      btn.className = "btnv6_blue_hoverfade btn_medium";
+      btn.href = "#";
+      btn.appendChild(document.createElement("span"));
+      btn.addEventListener("click", async (e) => {
+        e.preventDefault();
+        if (btn.dataset.busy) return;
+        const name = (document.querySelector("#appHubAppName, .apphub_AppName")?.textContent || "").trim();
+        btn.dataset.busy = "1";
+        await luaToolsAddPopup(document, String(appid), name, async (setNote) => { setNote("Added. Restart Steam to apply it."); });
+        delete btn.dataset.busy; fbAt = 0;
+      });
+    }
+    btn.firstChild.textContent = "Add via LuaTools";
+    if (!btn.isConnected) bar.insertBefore(btn, bar.firstChild.nextSibling && bar.querySelector(".luatools-restart-button") || null);
+  }
+  setInterval(() => { fallbackButton().catch(() => {}); }, 1000);
 
   // LuaTools loads after the page, so keep checking for a short while (every 0.5 s, up to ~20 s)
   let tries = 0;

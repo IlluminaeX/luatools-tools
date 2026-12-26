@@ -3,6 +3,6 @@
   "name": "luatools-tools",
   "common_name": "LuaTools Tools",
   "description": "Marks games added with LuaTools in your library and gives them tools: a Play Now box on the store page, Remove DRM (Steamless), Apply Goldberg (gbe_fork) and Remove from LuaTools, plus a settings page for your Goldberg identity.",
-  "version": "1.4",
+  "version": "1.5",
   "backendType": "lua"
 }

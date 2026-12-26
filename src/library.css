@@ -109,9 +109,21 @@
 
 /* an overlay on the card (it follows Steam's hover tilt, and sits above the cover art) */
 .ltt-outline {
-  content: ""; position: absolute; inset: 0; z-index: 30; pointer-events: none; border-radius: inherit;
-  border: var(--ltt-ow, 3px) solid #b99cf0; box-shadow: inset 0 0 14px rgb(185 156 240 / 0.5), 0 0 8px rgb(185 156 240 / 0.55);
+  content: ""; position: absolute; z-index: 30; pointer-events: none; box-sizing: border-box;
+  inset: calc(-1 * var(--ltt-ow, 3px)); border-radius: calc(12px + var(--ltt-ow, 3px));
+  border: var(--ltt-ow, 3px) solid #b99cf0; box-shadow: 0 0 8px rgb(185 156 240 / 0.55);
 }
+/* Desktop cards clip their contents (overflow: hidden), which would cut the outside outline off, so cards with no date bar are
+   wrapped with a box-shadow instead (it follows the card radius and is not clipped by the card itself). Only cards with a date
+   bar (Big Picture, where the card does not clip) use the .ltt-outline element, which also wraps the bar. */
+html body [data-ltt-lua][data-ltt-lua][data-ltt-lua]:not(:has(> .ltt-outline[data-sub])) { /* tripled: Vintage Fog forces its own card shadow */
+  box-shadow: 0 0 0 var(--ltt-ow, 3px) #b99cf0, 0 0 8px var(--ltt-ow, 3px) rgb(185 156 240 / 0.55) !important;
+}
+html body [data-ltt-lua] > span.ltt-outline:not([data-sub]) { display: none !important; }
+/* Vintage Fog forces radii on elements inside cards, so these repeat the selector and use !important. Drawn outside the card
+   (so it wraps the art); with a date bar (it hangs 24px below the card) the bottom reaches past that. */
+html body [data-ltt-lua] > span.ltt-outline { border-radius: calc(12px + var(--ltt-ow, 3px)) !important; }
+html body [data-ltt-lua] > span.ltt-outline[data-sub] { bottom: calc(-24px - var(--ltt-ow, 3px)); border-radius: calc(12px + var(--ltt-ow, 3px)) !important; }
 
 /* left game list: a small pill in the empty status slot left of the icon */
 .GameListEntryContainer[data-ltt] > .StatusIcon { position: relative; }

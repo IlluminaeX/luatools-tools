@@ -12,6 +12,24 @@ const LT_ICONS = {
   lock: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6zm3 11a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg>',
 };
 
+// "View in Library" on store pages (also used by store.js for LuaTools' own popup): Steam opens the game's library page.
+// A game that was just added takes some seconds to get there, and until then Steam ignores the link without a word. When it
+// works the store page gets hidden, so the link is sent again every 1.5 s while the page stays visible, for 20 s. Resolves true
+// when the library opened, false when the game never showed up, null when the popup was closed meanwhile.
+const WAITING_FOR_LIBRARY = "Waiting for it to show up in your library…";
+const NOT_IN_LIBRARY = "It isn't in your library yet. Try again in a moment, or restart Steam if it doesn't show up.";
+const openInLibrary = async (appid, popup, say) => {
+  const start = Date.now();
+  while (Date.now() - start < 20000) {
+    window.location.href = "steam://nav/games/details/" + Number(appid);
+    await new Promise((r) => setTimeout(r, 1500));
+    if (document.visibilityState === "hidden") return true;
+    if (!popup.isConnected) return null;
+    say(WAITING_FOR_LIBRARY);
+  }
+  say(NOT_IN_LIBRARY);
+  return false;
+};
 function luaToolsAddPopup(doc, appid, name, onAdded) {
   return new Promise((resolve) => {
     doc.querySelector(".ltt-lt-overlay")?.remove();
@@ -36,7 +54,11 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
     const buttons = node("div", "ltt-lt-buttons");
     const button = node("button", "ltt-lt-btn", "Cancel");
     button.type = "button";
-    buttons.append(button);
+    // store pages only: in the library the popup opens from the game's own page
+    const viewButton = node("button", "ltt-lt-btn", "View in Library");
+    viewButton.type = "button";
+    viewButton.hidden = true;
+    buttons.append(viewButton, button);
     modal.append(title, list, status, wrap, percent, note, buttons);
     overlay.append(modal);
     doc.body.append(overlay);
@@ -52,6 +74,14 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
       overlay.remove();
       resolve(result);
     };
+    viewButton.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      if (viewButton.disabled) return;
+      viewButton.disabled = true;
+      const opened = await openInLibrary(appid, overlay, (text) => setStatus(text, text === WAITING_FOR_LIBRARY));
+      viewButton.disabled = false;
+      if (opened) close("added");
+    });
     button.addEventListener("click", (e) => {
       e.stopPropagation();
       if (finished) { close("added"); return; }
@@ -69,7 +99,7 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
       el.classList.add("ltt-sel");
       try { el.focus(); } catch (e) {} // Steam sends its button events to the focused element, so the real focus must stay in the popup
     };
-    const choices = () => [...list.querySelectorAll("[data-clickable]"), button];
+    const choices = () => [...list.querySelectorAll("[data-clickable]"), ...(viewButton.hidden ? [] : [viewButton]), button];
     const onPad = (ev) => {
       ev.stopImmediatePropagation();
       ev.preventDefault();
@@ -78,8 +108,9 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
       const all = choices();
       let i = all.indexOf(sel);
       if (i < 0) i = all.length - 1;
-      if (b === 9) select(all[Math.max(0, i - 1)]);
-      else if (b === 10) select(all[Math.min(all.length - 1, i + 1)]);
+      const inButtons = buttons.contains(all[i]); // the two buttons sit side by side, so left / right move there too
+      if (b === 9 || (b === 11 && inButtons && buttons.contains(all[i - 1]))) select(all[Math.max(0, i - 1)]);
+      else if (b === 10 || (b === 12 && inButtons)) select(all[Math.min(all.length - 1, i + 1)]);
       else if (b === 1) (all[i] || button).click();
       else if (b === 2) button.click();
     };
@@ -148,7 +179,7 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
     (async () => {
       const started = await luaToolsApp({ action: "add", appid, name });
       if (!started?.success) { fail(`Failed: ${started?.error || "the LuaTools app didn't answer. Is LuaTools running?"}`); return; }
-      let misses = 0;
+      let misses = 0, idleSince = 0, restarts = 0;
       while (!closed) {
         await new Promise((r) => setTimeout(r, 350));
         if (closed) return;
@@ -173,6 +204,7 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
             await onAdded((text, isError) => { note.textContent = text; note.toggleAttribute("data-err", !!isError); });
             button.disabled = false;
           }
+          viewButton.hidden = window.location.hostname !== "store.steampowered.com";
           return;
         }
         if (st.error) {
@@ -183,6 +215,15 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
           if (sources.length) renderSources(sources, !st.fastFetch);
           continue;
         }
+        // The LuaTools app sometimes answers "not checking, nothing loaded" for good (its check was lost), and the spinner then
+        // never ends (refreshing the page used to be the only way out). Ask it to start the check again, then give up.
+        if (!st.checking && !st.sourcesLoaded && !sources.length) {
+          idleSince = idleSince || Date.now();
+          if (Date.now() - idleSince > 6000) {
+            if (restarts < 2) { restarts++; idleSince = Date.now(); await luaToolsApp({ action: "add", appid, name }); }
+            else { fail("Failed: LuaTools did not start checking sources. Close this and try again."); return; }
+          }
+        } else idleSince = 0;
         if (st.checking && !sources.length) continue; // still "Checking availability…"
         const dl = sources.find((s) => s.downloading);
         if (dl) {

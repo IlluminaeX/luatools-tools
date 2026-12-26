@@ -6,7 +6,7 @@ let PluginEntryPointMain = function () {
   return (function (exports) {
     "use strict";
 
-const LIBRARY_CSS = "/* LuaTools Tools - library window. Injected into the main Steam window by library.js.\n   The pill colours are the plugin's own (light purple), so they look the same with any theme. */\n:root {\n  --ltt-pill: linear-gradient(180deg, #d9c8f7, #a98ee0);\n  --ltt-pill-edge: inset 0 1px 0 rgb(255 255 255 / 0.35);\n  --ltt-pill-text: #24173d;\n}\n\n/* game page: Steam's own \"From your Steam Family library\" row, shown when the game is filed under account 0,\n   becomes the pill (library.js adds .ltt-shared) */\n.SharedLibrary.ltt-shared { font-size: 0 !important; line-height: 0; color: transparent !important; display: flex; align-items: center; }\n.SharedLibrary.ltt-shared > * { display: none !important; }\n.SharedLibrary.ltt-shared::before {\n  content: \"ADDED VIA LUATOOLS\"; display: inline-block; padding: 4px 12px; border-radius: var(--vf-btn-radius, 999px);\n  background: var(--ltt-pill); box-shadow: var(--ltt-pill-edge), 0 0 10px rgb(190 160 240 / 0.25);\n  color: var(--ltt-pill-text); font-size: 11px; font-weight: 700; letter-spacing: .08em; line-height: 16px; text-shadow: none;\n}\n\n/* game page: the same pill in a row library.js adds when Steam draws no row of its own.\n   Centred under the Play button (--ltt-play: its measured width, 164px in Steam's default look). */\n.ltt-row { display: flex; align-items: center; padding: 4px 20px 12px 0; }\n.ltt-pill {\n  display: inline-block; box-sizing: border-box; min-width: var(--ltt-play, 164px); padding: 4px 12px; border-radius: var(--vf-btn-radius, 999px); text-align: center; white-space: nowrap;\n  background: var(--ltt-pill); box-shadow: var(--ltt-pill-edge), 0 0 10px rgb(190 160 240 / 0.25);\n  color: var(--ltt-pill-text); font-size: 11px; font-weight: 700; letter-spacing: .08em; line-height: 16px; text-shadow: none;\n}\n\n/* on LuaTools pages Steam's own row is hidden so the pill and the tools share one line (library.js tagPlayBar) */\n.SharedLibrary[data-ltt-replaced] { display: none !important; }\n\n/* game page: REMOVE DRM and APPLY / REMOVE GOLDBERG, right of the Play button column, on the pill's line */\n.ltt-row { position: relative; min-height: 24px; }\n.ltt-tools { position: absolute; left: calc(var(--ltt-play, 164px) + 7px); right: 20px; top: 4px; display: flex; align-items: center; gap: 8px; min-width: 0; }\n.ltt-tools[hidden] { display: none; }\n/* games not added with LuaTools: no pill, and only UNLOCK DLCS, ONLINE FIX and FIXES (library.js tagPlayBar, syncTools) */\n.ltt-row[hidden] { display: none; }\n.ltt-row[data-plain] > .ltt-pill { visibility: hidden; }\n.ltt-row[data-plain] .ltt-tools > :not(.ltt-dlc-btn):not(.ltt-fix-btn):not(.ltt-fixes-btn) { display: none !important; }\n/* there they start at the Play button's left edge, in the pill's place (user's request 2026-11-26) */\n.ltt-row[data-plain] .ltt-tools { left: 0; justify-content: flex-start; }\n/* UNLOCK DLCS: filled while Lua DLC or SmokeAPI is on, or its menu is open */\n.ltt-dlc-btn[data-on] { background: var(--ltt-pill); color: var(--ltt-pill-text); box-shadow: var(--ltt-pill-edge); }\n.ltt-tool-btn {\n  appearance: none; flex: none; height: 24px; padding: 0 12px; border-radius: var(--vf-btn-radius, 999px); cursor: pointer;\n  border: 1px solid #a98ee0; background: rgb(169 142 224 / 0.14); color: #d9c8f7;\n  font-family: inherit; font-size: 11px; font-weight: 700; letter-spacing: .08em; line-height: 22px; text-shadow: none;\n  transition: background .15s, color .15s, box-shadow .15s;\n}\n.ltt-tool-btn:hover:not(:disabled), .ltt-tool-btn:focus-visible {\n  background: var(--ltt-pill); color: var(--ltt-pill-text); box-shadow: var(--ltt-pill-edge), 0 0 10px rgb(190 160 240 / 0.3); outline: none;\n}\n.ltt-tool-btn:disabled { cursor: progress; opacity: .65; }\n.ltt-tool-btn[hidden] { display: none; }\n/* lua.tools fixes panel: a full-width line under the pill and tools (FIXES button) */\n.ltt-row { flex-wrap: wrap; }\n.ltt-fixes { flex: 0 0 100%; box-sizing: border-box; margin-top: 12px; padding: 10px 12px; border-radius: 6px;\n  border: 1px solid rgb(169 142 224 / 0.45); background: rgb(20 16 32 / 0.72); color: #d6cfe6; font-size: 12px; }\n.ltt-fixes-head { display: flex; gap: 12px; align-items: baseline; margin-bottom: 6px; color: #d9c8f7; letter-spacing: .04em; }\n.ltt-fixes-note { color: #a79fbb; }\n.ltt-fix { padding: 8px 0; border-top: 1px solid rgb(169 142 224 / 0.18); }\n.ltt-fix:first-of-type { border-top: none; }\n.ltt-fix-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }\n.ltt-fix-tag { --tag: #a98ee0; padding: 1px 8px; border-radius: var(--vf-btn-radius-sm, 999px); font-size: 10px; font-weight: 700; letter-spacing: .05em;\n  color: #fff; background: color-mix(in srgb, var(--tag) 55%, transparent); border: 1px solid var(--tag); }\n.ltt-fix-title { font-weight: 600; color: #eee8f8; }\n.ltt-fix-date { color: #8f88a3; }\n.ltt-fix-applied { color: #c9b6f5; font-weight: 700; font-size: 10px; letter-spacing: .08em; }\n.ltt-fix-action { margin-left: auto; height: 22px; line-height: 20px; }\n.ltt-fix-desc { margin-top: 4px; color: #a79fbb; line-height: 1.4; }\n/* Online fix: filled while it's on */\n.ltt-fixes-btn[data-on],\n.ltt-gbe-btn[data-on],\n.ltt-fix-btn[data-on] { background: var(--ltt-pill); color: var(--ltt-pill-text); box-shadow: var(--ltt-pill-edge); }\n/* Remove from LuaTools: red while it waits for the confirming click */\n.ltt-lua-btn[data-armed] { border-color: #e07a70; background: rgb(224 122 112 / 0.2); color: #ffc4bd; }\n.ltt-lua-btn[data-armed]:hover:not(:disabled) { background: linear-gradient(180deg, #f2a39a, #d9685d); color: #2b0f0c; }\n/* the message line: its own full-width line under the tools row and the FIXES panel, above Steam's Store Page/DLC bar */\n.ltt-tool-msg { flex: 0 0 100%; box-sizing: border-box; margin-top: 10px; padding: 0 2px; overflow-wrap: anywhere;\n  font-size: 12px; line-height: 16px; color: #b9b2c9; }\n.ltt-tool-msg[hidden] { display: none; }\n.ltt-tool-msg[data-kind=\"ok\"] { color: #c9b6f5; }\n.ltt-tool-msg[data-kind=\"err\"] { color: #ff9a8f; }\n/* after a game update undid Goldberg / SmokeAPI / a fix: its own full-width line with REAPPLY and DISMISS */\n.ltt-undone { flex: 0 0 100%; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;\n  margin-top: 10px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgb(255 193 7 / 0.45);\n  background: rgb(255 193 7 / 0.08); font-size: 12px; line-height: 16px; color: #ffd978; }\n.ltt-undone[hidden] { display: none; }\n.ltt-undone-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }\n.ltt-undone .ltt-undone-btn { background: var(--ltt-pill); color: var(--ltt-pill-text); box-shadow: var(--ltt-pill-edge); }\n\n/* game page: LuaTools games can't be reviewed, so the \"would you recommend\" box is hidden */\n.AppDetailsMain [data-ltt-hide] { display: none !important; }\n\n/* home cards and tiles: a subtle purple outline on the card (the LuaTools pill colour), inside its edge */\n/* home cards: the size and place of Steam's \"New to Library\" banner, sticking out a little above the card,\n   and under that banner when there is one */\n[data-ltt-tile] { position: relative; } /* Big Picture tiles: their parent isn't positioned */\n.ltt-card {\n  position: absolute; z-index: 5; top: -2px; left: 50%; translate: -50% 0; pointer-events: none;\n  padding: 2px 12px; border-radius: var(--vf-btn-radius, 999px); white-space: nowrap;\n  background: var(--ltt-pill); box-shadow: var(--ltt-pill-edge), 0 1px 8px rgb(0 0 0 / 0.45);\n  color: #1a1209; font-family: \"Motiva Sans\", Helvetica, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .5px; line-height: 20px; text-shadow: none;\n}\n.ltt-card[data-under-banner] { top: 26px; }\n/* on hover and focus it comes forward like the banner does (Steam: z-index 20, translateZ 12px / 28px over .32s) */\n.HoversEnabled > .ltt-card { z-index: 20; transition: transform .32s cubic-bezier(0, .73, .48, 1); }\n.HoversEnabled:hover > .ltt-card { transform: translateZ(12px); }\n.HoversEnabled > :focus ~ .ltt-card { transform: translateZ(28px); }\n\n/* an overlay on the card (it follows Steam's hover tilt, and sits above the cover art) */\n.ltt-outline {\n  content: \"\"; position: absolute; inset: 0; z-index: 30; pointer-events: none; border-radius: inherit;\n  border: var(--ltt-ow, 3px) solid #b99cf0; box-shadow: inset 0 0 14px rgb(185 156 240 / 0.5), 0 0 8px rgb(185 156 240 / 0.55);\n}\n\n/* left game list: a small pill in the empty status slot left of the icon */\n.GameListEntryContainer[data-ltt] > .StatusIcon { position: relative; }\n.GameListEntryContainer[data-ltt] > .StatusIcon::before {\n  content: \"\"; position: absolute; left: 2px; top: 5px; width: 12px; height: 6px; border-radius: 999px;\n  background: var(--ltt-pill); box-shadow: var(--ltt-pill-edge), 0 0 6px rgb(190 160 240 / 0.35);\n}\n/* when Steam shows an icon in that slot (LuaTools games often show \"Steam Cloud Out of Date\", having no real license),\n   the pill gives way and the cloud warning turns purple instead of yellow; real games keep Steam's colours */\n.GameListEntryContainer[data-ltt] > .StatusIcon:not(:empty)::before { display: none; }\n.GameListEntryContainer[data-ltt].CloudError > .StatusIcon svg { color: #bfa6f0 !important; }\n.GameListEntryContainer[data-ltt].CloudError > .StatusIcon svg path[fill=\"#FFC82C\"] { fill: #a98ee0 !important; }\n.GameListEntryContainer[data-ltt].CloudError .DownloadProgress { color: #b79ae8 !important; filter: none !important; }\n\n/* UNLOCK DLCS menu (library.js openDlcMenu): in the window's body, placed under the button */\n.ltt-menu {\n  position: fixed; z-index: 10000; display: flex; flex-direction: column; gap: 2px; width: 300px; padding: 6px;\n  border-radius: 8px; border: 1px solid rgb(169 142 224 / 0.55); background: rgb(24 19 38 / 0.97);\n  box-shadow: 0 10px 30px rgb(0 0 0 / 0.55), 0 0 12px rgb(190 160 240 / 0.15);\n}\n.ltt-menu-item {\n  appearance: none; display: block; width: 100%; padding: 8px 14px; border: none; border-radius: var(--vf-btn-radius, 999px); cursor: pointer;\n  background: transparent; color: #eee8f8; font-family: inherit; text-align: left;\n}\n.ltt-menu-item:hover:not(:disabled), .ltt-menu-item:focus-visible { background: rgb(169 142 224 / 0.2); outline: none; }\n.ltt-menu-item:disabled { cursor: progress; opacity: .6; }\n.ltt-menu-head { display: flex; align-items: center; gap: 8px; }\n.ltt-menu-label { font-size: 13px; font-weight: 700; letter-spacing: .04em; }\n.ltt-menu-on { padding: 0 7px; border-radius: var(--vf-btn-radius-sm, 999px); background: var(--ltt-pill); color: var(--ltt-pill-text);\n  font-size: 10px; font-weight: 700; letter-spacing: .08em; line-height: 16px; }\n.ltt-menu-desc { margin-top: 3px; color: #a79fbb; font-size: 11px; line-height: 1.35; }\n\n\n/* Library Filters: the search box's \"LuaTools games x\" tag takes the \"Search by type\" prompt's place, as Steam's own\n   tags do (library.js tagSearchBox) */\n.SearchFilterInput:has(> [data-ltt-tag]) > .SearchByTypePrompt { display: none !important; }\n\n/* tooltips (library.js installTooltips): the tip carries Steam's own TextToolTip class, which gives the look (dark box,\n   the theme's gradient); this is only the position and a plain fallback (:where has no weight, so Steam's class wins) */\n.ltt-tip { position: fixed; z-index: 100000; max-width: 320px; box-sizing: border-box; pointer-events: none; }\n:where(.ltt-tip) {\n  padding: 6px 12px; border-radius: 10px; background: #171d25; color: #dfe6e3; border: 1px solid rgb(232 220 192 / 0.15);\n  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5); font-size: 13px; line-height: 18px; font-weight: 400; letter-spacing: normal; text-transform: none;\n}\n\n/* fully round buttons: themes (Vintage Fog) force a rounded-square radius on every button with !important */\nhtml body .ltt-tool-btn.ltt-tool-btn.ltt-tool-btn.ltt-tool-btn, html body .ltt-menu-item.ltt-menu-item.ltt-menu-item.ltt-menu-item, html body .ltt-lt-btn.ltt-lt-btn.ltt-lt-btn.ltt-lt-btn { border-radius: var(--vf-btn-radius, 999px) !important; }\n\n/* the search-box tag's x: Steam sizes it through its own tag classes; this keeps it small whatever classes it got */\n[data-ltt-tag] svg { width: 10px; height: 10px; margin-inline-start: 4px; opacity: 0.3; cursor: pointer; }\n[data-ltt-tag] svg:hover { opacity: 1; }\n[data-ltt-tag] { cursor: default; }\n\n/* Lua DLC: LuaTools' \"Select Download Source\" popup, in LuaTools' default colours so it looks like the store one */\n.ltt-lt-overlay {\n  position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center;\n  background: rgb(0 0 0 / 0.8); backdrop-filter: blur(12px);\n}\n.ltt-lt-modal {\n  width: 520px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 28px 32px; border-radius: 16px;\n  background: linear-gradient(135deg, #1b2838 0%, #2a475e 100%); color: #fff; border: 1px solid #66c0f4;\n  box-shadow: 0 24px 80px rgba(0,0,0,.65), 0 0 0 1px rgba(102,192,244,0.3); animation: ltt-lt-up .12s ease-out;\n}\n@keyframes ltt-lt-up { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }\n.ltt-lt-title { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; font-size: 20px; font-weight: 600; color: #fff; }\n.ltt-lt-title-icon { display: flex; color: #66c0f4; }\n.ltt-lt-list { margin-bottom: 16px; }\n.ltt-lt-list:empty { margin-bottom: 0; }\n.ltt-lt-item {\n  display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; margin-bottom: 8px;\n  background: rgba(102,192,244,0.1); border: 1px solid rgba(102,192,244,0.3); border-radius: 6px; transition: all .15s;\n}\n.ltt-lt-item[data-clickable] { cursor: pointer; }\n.ltt-lt-item[data-clickable]:hover { border-color: #66c0f4; }\n.ltt-lt-name { font-size: 14px; font-weight: 500; color: #c7d5e0; }\n.ltt-lt-badge { display: flex; align-items: center; gap: 6px; font-size: 13px; }\n.ltt-lt-icon { display: flex; }\n.ltt-lt-status { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px;\n  font-size: 14px; line-height: 1.4; color: #c7d5e0; text-align: center; }\n.ltt-lt-status:empty { display: none; }\n.ltt-lt-spin { flex: none; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%;\n  border: 2px solid currentColor; border-right-color: transparent; animation: ltt-lt-spin 1s linear infinite; }\n@keyframes ltt-lt-spin { to { transform: rotate(360deg); } }\n.ltt-lt-progress { position: relative; height: 20px; margin-top: 12px; overflow: hidden; border-radius: 4px;\n  background: rgba(0,0,0,0.3); border: 1px solid #66c0f4; }\n.ltt-lt-bar { height: 100%; width: 0%; background: linear-gradient(135deg, #66c0f4 0%, #a4d7f5 100%);\n  transition: width .3s ease; box-shadow: 0 0 10px rgba(102,192,244,0.4); }\n.ltt-lt-bar[data-indeterminate] { opacity: .6; }\n.ltt-lt-percent { margin-top: 8px; font-size: 12px; color: #c7d5e0; }\n.ltt-lt-note { margin-top: 14px; padding: 8px 12px; border-radius: 6px; font-size: 13px; line-height: 1.4;\n  color: #d9c8f7; background: rgb(169 142 224 / 0.14); border: 1px solid rgb(169 142 224 / 0.45); }\n.ltt-lt-note[hidden] { display: none; }\n.ltt-lt-note[data-err] { color: #ffc4bd; background: rgb(224 122 112 / 0.15); border-color: #e07a70; }\n.ltt-lt-buttons { display: flex; justify-content: center; gap: 8px; margin-top: 20px; }\n.ltt-lt-btn {\n  appearance: none; padding: 12px 24px; border-radius: var(--vf-btn-radius, 999px); cursor: pointer; font-family: inherit;\n  background: #2a475e; border: 2px solid rgba(102,192,244,0.5); color: #fff; font-size: 15px; font-weight: 600;\n  letter-spacing: .3px; box-shadow: 0 2px 8px rgba(102,192,244,0.4); transition: all .3s cubic-bezier(0.34, 1.56, 0.64, 1);\n}\n.ltt-lt-btn:hover:not(:disabled) { background: rgba(68, 112, 153, 0.86); transform: translateY(-2px);\n  box-shadow: 0 6px 20px rgba(102,192,244,0.6); border-color: rgba(102,192,244,0.8); }\n.ltt-lt-btn:disabled { cursor: progress; opacity: .6; }\n\n/* controller / keyboard selection inside the popup (addpopup.js) and no stray Steam focus ring behind it */\n.ltt-lt-item.ltt-sel, .ltt-lt-btn.ltt-sel { outline: 3px solid #fff; outline-offset: 2px; border-color: #66c0f4; }\n.ltt-lt-item.ltt-sel { background: rgba(102, 192, 244, 0.12); }\nhtml.ltt-popup-open .ltt-bp-add-btn, html.ltt-popup-open .ltt-bp-add-btn:focus { outline: none !important; }\nhtml.ltt-popup-open .ltt-bp-add-btn { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 0 14px rgb(150 128 220 / 0.35) !important; border-color: rgb(158 138 222 / 0.85) !important; }\n";
+const LIBRARY_CSS = "/* LuaTools Tools - library window. Injected into the main Steam window by library.js.\n   The pill colours are the plugin's own (light purple), so they look the same with any theme. */\n:root {\n  --ltt-pill: linear-gradient(180deg, #d9c8f7, #a98ee0);\n  --ltt-pill-edge: inset 0 1px 0 rgb(255 255 255 / 0.35);\n  --ltt-pill-text: #24173d;\n}\n\n/* game page: Steam's own \"From your Steam Family library\" row, shown when the game is filed under account 0,\n   becomes the pill (library.js adds .ltt-shared) */\n.SharedLibrary.ltt-shared { font-size: 0 !important; line-height: 0; color: transparent !important; display: flex; align-items: center; }\n.SharedLibrary.ltt-shared > * { display: none !important; }\n.SharedLibrary.ltt-shared::before {\n  content: \"ADDED VIA LUATOOLS\"; display: inline-block; padding: 4px 12px; border-radius: var(--vf-btn-radius, 999px);\n  background: var(--ltt-pill); box-shadow: var(--ltt-pill-edge), 0 0 10px rgb(190 160 240 / 0.25);\n  color: var(--ltt-pill-text); font-size: 11px; font-weight: 700; letter-spacing: .08em; line-height: 16px; text-shadow: none;\n}\n\n/* game page: the same pill in a row library.js adds when Steam draws no row of its own.\n   Centred under the Play button (--ltt-play: its measured width, 164px in Steam's default look). */\n.ltt-row { display: flex; align-items: center; padding: 4px 20px 12px 0; }\n.ltt-pill {\n  display: inline-block; box-sizing: border-box; min-width: var(--ltt-play, 164px); padding: 4px 12px; border-radius: var(--vf-btn-radius, 999px); text-align: center; white-space: nowrap;\n  background: var(--ltt-pill); box-shadow: var(--ltt-pill-edge), 0 0 10px rgb(190 160 240 / 0.25);\n  color: var(--ltt-pill-text); font-size: 11px; font-weight: 700; letter-spacing: .08em; line-height: 16px; text-shadow: none;\n}\n\n/* on LuaTools pages Steam's own row is hidden so the pill and the tools share one line (library.js tagPlayBar) */\n.SharedLibrary[data-ltt-replaced] { display: none !important; }\n\n/* game page: REMOVE DRM and APPLY / REMOVE GOLDBERG, right of the Play button column, on the pill's line */\n.ltt-row { position: relative; min-height: 24px; }\n.ltt-tools { position: absolute; left: calc(var(--ltt-play, 164px) + 7px); right: 20px; top: 4px; display: flex; align-items: center; gap: 8px; min-width: 0; }\n.ltt-tools[hidden] { display: none; }\n/* games not added with LuaTools: no pill, and only UNLOCK DLCS, ONLINE FIX and FIXES (library.js tagPlayBar, syncTools) */\n.ltt-row[hidden] { display: none; }\n.ltt-row[data-plain] > .ltt-pill { visibility: hidden; }\n.ltt-row[data-plain] .ltt-tools > :not(.ltt-dlc-btn):not(.ltt-fix-btn):not(.ltt-fixes-btn) { display: none !important; }\n/* there they start at the Play button's left edge, in the pill's place (user's request 2026-11-26) */\n.ltt-row[data-plain] .ltt-tools { left: 0; justify-content: flex-start; }\n/* UNLOCK DLCS: filled while Lua DLC or SmokeAPI is on, or its menu is open */\n.ltt-dlc-btn[data-on] { background: var(--ltt-pill); color: var(--ltt-pill-text); box-shadow: var(--ltt-pill-edge); }\n.ltt-tool-btn {\n  appearance: none; flex: none; height: 24px; padding: 0 12px; border-radius: var(--vf-btn-radius, 999px); cursor: pointer;\n  border: 1px solid #a98ee0; background: rgb(169 142 224 / 0.14); color: #d9c8f7;\n  font-family: inherit; font-size: 11px; font-weight: 700; letter-spacing: .08em; line-height: 22px; text-shadow: none;\n  transition: background .15s, color .15s, box-shadow .15s;\n}\n.ltt-tool-btn:hover:not(:disabled), .ltt-tool-btn:focus-visible {\n  background: var(--ltt-pill); color: var(--ltt-pill-text); box-shadow: var(--ltt-pill-edge), 0 0 10px rgb(190 160 240 / 0.3); outline: none;\n}\n.ltt-tool-btn:disabled { cursor: progress; opacity: .65; }\n.ltt-tool-btn[hidden] { display: none; }\n/* lua.tools fixes panel: a full-width line under the pill and tools (FIXES button) */\n.ltt-row { flex-wrap: wrap; }\n.ltt-fixes { flex: 0 0 100%; box-sizing: border-box; margin-top: 12px; padding: 10px 12px; border-radius: 6px;\n  border: 1px solid rgb(169 142 224 / 0.45); background: rgb(20 16 32 / 0.72); color: #d6cfe6; font-size: 12px; }\n.ltt-fixes-head { display: flex; gap: 12px; align-items: baseline; margin-bottom: 6px; color: #d9c8f7; letter-spacing: .04em; }\n.ltt-fixes-note { color: #a79fbb; }\n.ltt-fix { padding: 8px 0; border-top: 1px solid rgb(169 142 224 / 0.18); }\n.ltt-fix:first-of-type { border-top: none; }\n.ltt-fix-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }\n.ltt-fix-tag { --tag: #a98ee0; padding: 1px 8px; border-radius: var(--vf-btn-radius-sm, 999px); font-size: 10px; font-weight: 700; letter-spacing: .05em;\n  color: #fff; background: color-mix(in srgb, var(--tag) 55%, transparent); border: 1px solid var(--tag); }\n.ltt-fix-title { font-weight: 600; color: #eee8f8; }\n.ltt-fix-date { color: #8f88a3; }\n.ltt-fix-applied { color: #c9b6f5; font-weight: 700; font-size: 10px; letter-spacing: .08em; }\n.ltt-fix-action { margin-left: auto; height: 22px; line-height: 20px; }\n.ltt-fix-desc { margin-top: 4px; color: #a79fbb; line-height: 1.4; }\n/* Online fix: filled while it's on */\n.ltt-fixes-btn[data-on],\n.ltt-gbe-btn[data-on],\n.ltt-fix-btn[data-on] { background: var(--ltt-pill); color: var(--ltt-pill-text); box-shadow: var(--ltt-pill-edge); }\n/* Remove from LuaTools: red while it waits for the confirming click */\n.ltt-lua-btn[data-armed] { border-color: #e07a70; background: rgb(224 122 112 / 0.2); color: #ffc4bd; }\n.ltt-lua-btn[data-armed]:hover:not(:disabled) { background: linear-gradient(180deg, #f2a39a, #d9685d); color: #2b0f0c; }\n/* the message line: its own full-width line under the tools row and the FIXES panel, above Steam's Store Page/DLC bar */\n.ltt-tool-msg { flex: 0 0 100%; box-sizing: border-box; margin-top: 10px; padding: 0 2px; overflow-wrap: anywhere;\n  font-size: 12px; line-height: 16px; color: #b9b2c9; }\n.ltt-tool-msg[hidden] { display: none; }\n.ltt-tool-msg[data-kind=\"ok\"] { color: #c9b6f5; }\n.ltt-tool-msg[data-kind=\"err\"] { color: #ff9a8f; }\n/* after a game update undid Goldberg / SmokeAPI / a fix: its own full-width line with REAPPLY and DISMISS */\n.ltt-undone { flex: 0 0 100%; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;\n  margin-top: 10px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgb(255 193 7 / 0.45);\n  background: rgb(255 193 7 / 0.08); font-size: 12px; line-height: 16px; color: #ffd978; }\n.ltt-undone[hidden] { display: none; }\n.ltt-undone-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }\n.ltt-undone .ltt-undone-btn { background: var(--ltt-pill); color: var(--ltt-pill-text); box-shadow: var(--ltt-pill-edge); }\n\n/* game page: LuaTools games can't be reviewed, so the \"would you recommend\" box is hidden */\n.AppDetailsMain [data-ltt-hide] { display: none !important; }\n\n/* home cards and tiles: a subtle purple outline on the card (the LuaTools pill colour), inside its edge */\n/* home cards: the size and place of Steam's \"New to Library\" banner, sticking out a little above the card,\n   and under that banner when there is one */\n[data-ltt-tile] { position: relative; } /* Big Picture tiles: their parent isn't positioned */\n.ltt-card {\n  position: absolute; z-index: 5; top: -2px; left: 50%; translate: -50% 0; pointer-events: none;\n  padding: 2px 12px; border-radius: var(--vf-btn-radius, 999px); white-space: nowrap;\n  background: var(--ltt-pill); box-shadow: var(--ltt-pill-edge), 0 1px 8px rgb(0 0 0 / 0.45);\n  color: #1a1209; font-family: \"Motiva Sans\", Helvetica, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .5px; line-height: 20px; text-shadow: none;\n}\n.ltt-card[data-under-banner] { top: 26px; }\n/* on hover and focus it comes forward like the banner does (Steam: z-index 20, translateZ 12px / 28px over .32s) */\n.HoversEnabled > .ltt-card { z-index: 20; transition: transform .32s cubic-bezier(0, .73, .48, 1); }\n.HoversEnabled:hover > .ltt-card { transform: translateZ(12px); }\n.HoversEnabled > :focus ~ .ltt-card { transform: translateZ(28px); }\n\n/* an overlay on the card (it follows Steam's hover tilt, and sits above the cover art) */\n.ltt-outline {\n  content: \"\"; position: absolute; z-index: 30; pointer-events: none; box-sizing: border-box;\n  inset: calc(-1 * var(--ltt-ow, 3px)); border-radius: calc(12px + var(--ltt-ow, 3px));\n  border: var(--ltt-ow, 3px) solid #b99cf0; box-shadow: 0 0 8px rgb(185 156 240 / 0.55);\n}\n/* Desktop cards clip their contents (overflow: hidden), which would cut the outside outline off, so cards with no date bar are\n   wrapped with a box-shadow instead (it follows the card radius and is not clipped by the card itself). Only cards with a date\n   bar (Big Picture, where the card does not clip) use the .ltt-outline element, which also wraps the bar. */\nhtml body [data-ltt-lua][data-ltt-lua][data-ltt-lua]:not(:has(> .ltt-outline[data-sub])) { /* tripled: Vintage Fog forces its own card shadow */\n  box-shadow: 0 0 0 var(--ltt-ow, 3px) #b99cf0, 0 0 8px var(--ltt-ow, 3px) rgb(185 156 240 / 0.55) !important;\n}\nhtml body [data-ltt-lua] > span.ltt-outline:not([data-sub]) { display: none !important; }\n/* Vintage Fog forces radii on elements inside cards, so these repeat the selector and use !important. Drawn outside the card\n   (so it wraps the art); with a date bar (it hangs 24px below the card) the bottom reaches past that. */\nhtml body [data-ltt-lua] > span.ltt-outline { border-radius: calc(12px + var(--ltt-ow, 3px)) !important; }\nhtml body [data-ltt-lua] > span.ltt-outline[data-sub] { bottom: calc(-24px - var(--ltt-ow, 3px)); border-radius: calc(12px + var(--ltt-ow, 3px)) !important; }\n\n/* left game list: a small pill in the empty status slot left of the icon */\n.GameListEntryContainer[data-ltt] > .StatusIcon { position: relative; }\n.GameListEntryContainer[data-ltt] > .StatusIcon::before {\n  content: \"\"; position: absolute; left: 2px; top: 5px; width: 12px; height: 6px; border-radius: 999px;\n  background: var(--ltt-pill); box-shadow: var(--ltt-pill-edge), 0 0 6px rgb(190 160 240 / 0.35);\n}\n/* when Steam shows an icon in that slot (LuaTools games often show \"Steam Cloud Out of Date\", having no real license),\n   the pill gives way and the cloud warning turns purple instead of yellow; real games keep Steam's colours */\n.GameListEntryContainer[data-ltt] > .StatusIcon:not(:empty)::before { display: none; }\n.GameListEntryContainer[data-ltt].CloudError > .StatusIcon svg { color: #bfa6f0 !important; }\n.GameListEntryContainer[data-ltt].CloudError > .StatusIcon svg path[fill=\"#FFC82C\"] { fill: #a98ee0 !important; }\n.GameListEntryContainer[data-ltt].CloudError .DownloadProgress { color: #b79ae8 !important; filter: none !important; }\n\n/* UNLOCK DLCS menu (library.js openDlcMenu): in the window's body, placed under the button */\n.ltt-menu {\n  position: fixed; z-index: 10000; display: flex; flex-direction: column; gap: 2px; width: 300px; padding: 6px;\n  border-radius: 8px; border: 1px solid rgb(169 142 224 / 0.55); background: rgb(24 19 38 / 0.97);\n  box-shadow: 0 10px 30px rgb(0 0 0 / 0.55), 0 0 12px rgb(190 160 240 / 0.15);\n}\n.ltt-menu-item {\n  appearance: none; display: block; width: 100%; padding: 8px 14px; border: none; border-radius: var(--vf-btn-radius, 999px); cursor: pointer;\n  background: transparent; color: #eee8f8; font-family: inherit; text-align: left;\n}\n.ltt-menu-item:hover:not(:disabled), .ltt-menu-item:focus-visible { background: rgb(169 142 224 / 0.2); outline: none; }\n.ltt-menu-item:disabled { cursor: progress; opacity: .6; }\n.ltt-menu-head { display: flex; align-items: center; gap: 8px; }\n.ltt-menu-label { font-size: 13px; font-weight: 700; letter-spacing: .04em; }\n.ltt-menu-on { padding: 0 7px; border-radius: var(--vf-btn-radius-sm, 999px); background: var(--ltt-pill); color: var(--ltt-pill-text);\n  font-size: 10px; font-weight: 700; letter-spacing: .08em; line-height: 16px; }\n.ltt-menu-desc { margin-top: 3px; color: #a79fbb; font-size: 11px; line-height: 1.35; }\n\n\n/* Library Filters: the search box's \"LuaTools games x\" tag takes the \"Search by type\" prompt's place, as Steam's own\n   tags do (library.js tagSearchBox) */\n.SearchFilterInput:has(> [data-ltt-tag]) > .SearchByTypePrompt { display: none !important; }\n\n/* tooltips (library.js installTooltips): the tip carries Steam's own TextToolTip class, which gives the look (dark box,\n   the theme's gradient); this is only the position and a plain fallback (:where has no weight, so Steam's class wins) */\n.ltt-tip { position: fixed; z-index: 100000; max-width: 320px; box-sizing: border-box; pointer-events: none; }\n:where(.ltt-tip) {\n  padding: 6px 12px; border-radius: 10px; background: #171d25; color: #dfe6e3; border: 1px solid rgb(232 220 192 / 0.15);\n  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5); font-size: 13px; line-height: 18px; font-weight: 400; letter-spacing: normal; text-transform: none;\n}\n\n/* fully round buttons: themes (Vintage Fog) force a rounded-square radius on every button with !important */\nhtml body .ltt-tool-btn.ltt-tool-btn.ltt-tool-btn.ltt-tool-btn, html body .ltt-menu-item.ltt-menu-item.ltt-menu-item.ltt-menu-item, html body .ltt-lt-btn.ltt-lt-btn.ltt-lt-btn.ltt-lt-btn { border-radius: var(--vf-btn-radius, 999px) !important; }\n\n/* the search-box tag's x: Steam sizes it through its own tag classes; this keeps it small whatever classes it got */\n[data-ltt-tag] svg { width: 10px; height: 10px; margin-inline-start: 4px; opacity: 0.3; cursor: pointer; }\n[data-ltt-tag] svg:hover { opacity: 1; }\n[data-ltt-tag] { cursor: default; }\n\n/* Lua DLC: LuaTools' \"Select Download Source\" popup, in LuaTools' default colours so it looks like the store one */\n.ltt-lt-overlay {\n  position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center;\n  background: rgb(0 0 0 / 0.8); backdrop-filter: blur(12px);\n}\n.ltt-lt-modal {\n  width: 520px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 28px 32px; border-radius: 16px;\n  background: linear-gradient(135deg, #1b2838 0%, #2a475e 100%); color: #fff; border: 1px solid #66c0f4;\n  box-shadow: 0 24px 80px rgba(0,0,0,.65), 0 0 0 1px rgba(102,192,244,0.3); animation: ltt-lt-up .12s ease-out;\n}\n@keyframes ltt-lt-up { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }\n.ltt-lt-title { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; font-size: 20px; font-weight: 600; color: #fff; }\n.ltt-lt-title-icon { display: flex; color: #66c0f4; }\n.ltt-lt-list { margin-bottom: 16px; }\n.ltt-lt-list:empty { margin-bottom: 0; }\n.ltt-lt-item {\n  display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; margin-bottom: 8px;\n  background: rgba(102,192,244,0.1); border: 1px solid rgba(102,192,244,0.3); border-radius: 6px; transition: all .15s;\n}\n.ltt-lt-item[data-clickable] { cursor: pointer; }\n.ltt-lt-item[data-clickable]:hover { border-color: #66c0f4; }\n.ltt-lt-name { font-size: 14px; font-weight: 500; color: #c7d5e0; }\n.ltt-lt-badge { display: flex; align-items: center; gap: 6px; font-size: 13px; }\n.ltt-lt-icon { display: flex; }\n.ltt-lt-status { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px;\n  font-size: 14px; line-height: 1.4; color: #c7d5e0; text-align: center; }\n.ltt-lt-status:empty { display: none; }\n.ltt-lt-spin { flex: none; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%;\n  border: 2px solid currentColor; border-right-color: transparent; animation: ltt-lt-spin 1s linear infinite; }\n@keyframes ltt-lt-spin { to { transform: rotate(360deg); } }\n.ltt-lt-progress { position: relative; height: 20px; margin-top: 12px; overflow: hidden; border-radius: 4px;\n  background: rgba(0,0,0,0.3); border: 1px solid #66c0f4; }\n.ltt-lt-bar { height: 100%; width: 0%; background: linear-gradient(135deg, #66c0f4 0%, #a4d7f5 100%);\n  transition: width .3s ease; box-shadow: 0 0 10px rgba(102,192,244,0.4); }\n.ltt-lt-bar[data-indeterminate] { opacity: .6; }\n.ltt-lt-percent { margin-top: 8px; font-size: 12px; color: #c7d5e0; }\n.ltt-lt-note { margin-top: 14px; padding: 8px 12px; border-radius: 6px; font-size: 13px; line-height: 1.4;\n  color: #d9c8f7; background: rgb(169 142 224 / 0.14); border: 1px solid rgb(169 142 224 / 0.45); }\n.ltt-lt-note[hidden] { display: none; }\n.ltt-lt-note[data-err] { color: #ffc4bd; background: rgb(224 122 112 / 0.15); border-color: #e07a70; }\n.ltt-lt-buttons { display: flex; justify-content: center; gap: 8px; margin-top: 20px; }\n.ltt-lt-btn {\n  appearance: none; padding: 12px 24px; border-radius: var(--vf-btn-radius, 999px); cursor: pointer; font-family: inherit;\n  background: #2a475e; border: 2px solid rgba(102,192,244,0.5); color: #fff; font-size: 15px; font-weight: 600;\n  letter-spacing: .3px; box-shadow: 0 2px 8px rgba(102,192,244,0.4); transition: all .3s cubic-bezier(0.34, 1.56, 0.64, 1);\n}\n.ltt-lt-btn:hover:not(:disabled) { background: rgba(68, 112, 153, 0.86); transform: translateY(-2px);\n  box-shadow: 0 6px 20px rgba(102,192,244,0.6); border-color: rgba(102,192,244,0.8); }\n.ltt-lt-btn:disabled { cursor: progress; opacity: .6; }\n\n/* controller / keyboard selection inside the popup (addpopup.js) and no stray Steam focus ring behind it */\n.ltt-lt-item.ltt-sel, .ltt-lt-btn.ltt-sel { outline: 3px solid #fff; outline-offset: 2px; border-color: #66c0f4; }\n.ltt-lt-item.ltt-sel { background: rgba(102, 192, 244, 0.12); }\nhtml.ltt-popup-open .ltt-bp-add-btn, html.ltt-popup-open .ltt-bp-add-btn:focus { outline: none !important; }\nhtml.ltt-popup-open .ltt-bp-add-btn { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 0 14px rgb(150 128 220 / 0.35) !important; border-color: rgb(158 138 222 / 0.85) !important; }\n";
 const SETTINGS_CSS = "/* LuaTools Tools - settings page (Millennium settings > LuaTools Tools). Scoped to .ltt-settings; Steam-like dark\n   controls with the plugin's light purple as the accent. */\n.ltt-settings { --ltt-s-accent: #a98ee0; --ltt-s-text: #dcdedf; --ltt-s-dim: #8b929a; --ltt-s-line: rgb(255 255 255 / 0.08);\n  color: var(--ltt-s-text); font-size: 14px; max-width: 760px; padding-bottom: 24px; }\n.ltt-settings h2 { margin: 0 0 4px; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #b8bcbf; }\n.ltt-s-section { padding: 18px 0; border-bottom: 1px solid var(--ltt-s-line); }\n.ltt-s-section:first-child { padding-top: 4px; }\n.ltt-s-hint { color: var(--ltt-s-dim); font-size: 12px; line-height: 1.4; margin: 2px 0 0; }\np.ltt-s-hint { margin: 0 0 14px; }\n\n.ltt-s-field { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 16px; align-items: center; padding: 10px 0; }\n.ltt-s-control { display: flex; gap: 8px; align-items: center; min-width: 0; }\n.ltt-s-input { flex: 1; min-width: 0; height: 32px; box-sizing: border-box; padding: 0 10px; border-radius: 3px;\n  border: 1px solid rgb(255 255 255 / 0.1); background: rgb(0 0 0 / 0.25); color: var(--ltt-s-text); font: inherit; font-size: 13px; outline: none; }\n.ltt-s-input:focus { border-color: var(--ltt-s-accent); }\nselect.ltt-s-input { cursor: pointer; }\nselect.ltt-s-input option { background: #23262e; color: var(--ltt-s-text); }\n.ltt-s-short { flex: 0 0 64px; text-transform: uppercase; }\n\n.ltt-s-btn { flex: none; height: 32px; padding: 0 14px; border-radius: var(--vf-btn-radius, 999px); border: none; cursor: pointer; white-space: nowrap;\n  background: rgb(255 255 255 / 0.1); color: var(--ltt-s-text); font: inherit; font-size: 13px; transition: background .15s, color .15s; }\n.ltt-s-btn:hover:not(:disabled), .ltt-s-btn:focus-visible { background: rgb(255 255 255 / 0.2); outline: none; }\n.ltt-s-btn:disabled { opacity: .5; cursor: progress; }\n.ltt-s-primary { min-width: 110px; background: linear-gradient(180deg, #d9c8f7, #a98ee0); color: #24173d; font-weight: 700; }\n.ltt-s-primary:hover:not(:disabled), .ltt-s-primary:focus-visible { background: linear-gradient(180deg, #e6dafb, #b9a1ea); }\n\n.ltt-s-avatar-row { display: flex; gap: 16px; align-items: center; padding: 6px 0 10px; }\n.ltt-s-avatar { width: 72px; height: 72px; flex: none; border-radius: 4px; object-fit: cover; background: rgb(0 0 0 / 0.3);\n  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1); }\n.ltt-s-avatar[data-empty] { visibility: visible; }\n.ltt-s-avatar-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }\n.ltt-s-buttons { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }\n\n.ltt-s-checks { display: flex; flex-direction: column; gap: 12px; }\n.ltt-s-check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }\n.ltt-s-check > input { margin: 2px 0 0; width: 16px; height: 16px; flex: none; accent-color: var(--ltt-s-accent); cursor: pointer; }\n.ltt-s-check > span { display: flex; flex-direction: column; }\n.ltt-s-check[data-disabled] { opacity: .45; cursor: default; }\n\n.ltt-s-account { padding-top: 10px; }\n.ltt-s-account-name { font-size: 13px; margin-right: 4px; }\n.ltt-s-tools { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }\n.ltt-s-tool b { font-weight: 600; }\n.ltt-s-path { color: var(--ltt-s-dim); font-size: 12px; margin-top: 2px; word-break: break-all; }\n\n.ltt-s-actions { display: flex; gap: 12px; align-items: center; padding-top: 18px; }\n.ltt-s-status { font-size: 12px; color: var(--ltt-s-dim); }\n.ltt-s-status[data-kind=\"ok\"] { color: #c9b6f5; }\n.ltt-s-status[data-kind=\"err\"] { color: #ff9a8f; }\n\n/* LuaTools collection: the line under the fields (red when games will be taken out) */\n.ltt-s-field[hidden] { display: none; }\n.ltt-s-note { margin-top: 8px; }\n.ltt-s-note[data-kind=\"err\"] { color: #ff9a8f; }\n.ltt-s-note:empty { display: none; }\n\n/* Tools found: Download / Update button and its progress line */\n.ltt-s-tool-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }\n.ltt-s-tool-btn { margin-left: auto; height: 26px; padding: 0 12px; }\n\n/* fully round buttons (themes force a radius on every button with !important) */\nhtml body .ltt-s-btn.ltt-s-btn.ltt-s-btn.ltt-s-btn { border-radius: var(--vf-btn-radius, 999px) !important; }\n";
 // LuaTools Tools - calls to the plugin's Lua backend (backend/main.lua), shared by the library code and the settings
 // page. Every backend function takes one JSON string argument named payload and answers with a JSON string.
@@ -51,6 +51,24 @@ const LT_ICONS = {
   lock: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6zm3 11a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg>',
 };
 
+// "View in Library" on store pages (also used by store.js for LuaTools' own popup): Steam opens the game's library page.
+// A game that was just added takes some seconds to get there, and until then Steam ignores the link without a word. When it
+// works the store page gets hidden, so the link is sent again every 1.5 s while the page stays visible, for 20 s. Resolves true
+// when the library opened, false when the game never showed up, null when the popup was closed meanwhile.
+const WAITING_FOR_LIBRARY = "Waiting for it to show up in your library…";
+const NOT_IN_LIBRARY = "It isn't in your library yet. Try again in a moment, or restart Steam if it doesn't show up.";
+const openInLibrary = async (appid, popup, say) => {
+  const start = Date.now();
+  while (Date.now() - start < 20000) {
+    window.location.href = "steam://nav/games/details/" + Number(appid);
+    await new Promise((r) => setTimeout(r, 1500));
+    if (document.visibilityState === "hidden") return true;
+    if (!popup.isConnected) return null;
+    say(WAITING_FOR_LIBRARY);
+  }
+  say(NOT_IN_LIBRARY);
+  return false;
+};
 function luaToolsAddPopup(doc, appid, name, onAdded) {
   return new Promise((resolve) => {
     doc.querySelector(".ltt-lt-overlay")?.remove();
@@ -75,7 +93,11 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
     const buttons = node("div", "ltt-lt-buttons");
     const button = node("button", "ltt-lt-btn", "Cancel");
     button.type = "button";
-    buttons.append(button);
+    // store pages only: in the library the popup opens from the game's own page
+    const viewButton = node("button", "ltt-lt-btn", "View in Library");
+    viewButton.type = "button";
+    viewButton.hidden = true;
+    buttons.append(viewButton, button);
     modal.append(title, list, status, wrap, percent, note, buttons);
     overlay.append(modal);
     doc.body.append(overlay);
@@ -91,6 +113,14 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
       overlay.remove();
       resolve(result);
     };
+    viewButton.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      if (viewButton.disabled) return;
+      viewButton.disabled = true;
+      const opened = await openInLibrary(appid, overlay, (text) => setStatus(text, text === WAITING_FOR_LIBRARY));
+      viewButton.disabled = false;
+      if (opened) close("added");
+    });
     button.addEventListener("click", (e) => {
       e.stopPropagation();
       if (finished) { close("added"); return; }
@@ -108,7 +138,7 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
       el.classList.add("ltt-sel");
       try { el.focus(); } catch (e) {} // Steam sends its button events to the focused element, so the real focus must stay in the popup
     };
-    const choices = () => [...list.querySelectorAll("[data-clickable]"), button];
+    const choices = () => [...list.querySelectorAll("[data-clickable]"), ...(viewButton.hidden ? [] : [viewButton]), button];
     const onPad = (ev) => {
       ev.stopImmediatePropagation();
       ev.preventDefault();
@@ -117,8 +147,9 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
       const all = choices();
       let i = all.indexOf(sel);
       if (i < 0) i = all.length - 1;
-      if (b === 9) select(all[Math.max(0, i - 1)]);
-      else if (b === 10) select(all[Math.min(all.length - 1, i + 1)]);
+      const inButtons = buttons.contains(all[i]); // the two buttons sit side by side, so left / right move there too
+      if (b === 9 || (b === 11 && inButtons && buttons.contains(all[i - 1]))) select(all[Math.max(0, i - 1)]);
+      else if (b === 10 || (b === 12 && inButtons)) select(all[Math.min(all.length - 1, i + 1)]);
       else if (b === 1) (all[i] || button).click();
       else if (b === 2) button.click();
     };
@@ -187,7 +218,7 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
     (async () => {
       const started = await luaToolsApp({ action: "add", appid, name });
       if (!started?.success) { fail(`Failed: ${started?.error || "the LuaTools app didn't answer. Is LuaTools running?"}`); return; }
-      let misses = 0;
+      let misses = 0, idleSince = 0, restarts = 0;
       while (!closed) {
         await new Promise((r) => setTimeout(r, 350));
         if (closed) return;
@@ -212,6 +243,7 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
             await onAdded((text, isError) => { note.textContent = text; note.toggleAttribute("data-err", !!isError); });
             button.disabled = false;
           }
+          viewButton.hidden = window.location.hostname !== "store.steampowered.com";
           return;
         }
         if (st.error) {
@@ -222,6 +254,15 @@ function luaToolsAddPopup(doc, appid, name, onAdded) {
           if (sources.length) renderSources(sources, !st.fastFetch);
           continue;
         }
+        // The LuaTools app sometimes answers "not checking, nothing loaded" for good (its check was lost), and the spinner then
+        // never ends (refreshing the page used to be the only way out). Ask it to start the check again, then give up.
+        if (!st.checking && !st.sourcesLoaded && !sources.length) {
+          idleSince = idleSince || Date.now();
+          if (Date.now() - idleSince > 6000) {
+            if (restarts < 2) { restarts++; idleSince = Date.now(); await luaToolsApp({ action: "add", appid, name }); }
+            else { fail("Failed: LuaTools did not start checking sources. Close this and try again."); return; }
+          }
+        } else idleSince = 0;
         if (st.checking && !sources.length) continue; // still "Checking availability…"
         const dl = sources.find((s) => s.downloading);
         if (dl) {
@@ -266,7 +307,7 @@ const STEAM_CLASSES = {
   FilterTag: "SearchFilterInput", FiltertagSpacer: "SearchFilterInput",
   FilterBucket: "FilterBucketLabel", PlayState: "FilterBucketLabel", FilterBucketLabel: "", FilterBucketBoxes: "",
   Row: "FilterBucketBoxes", AppDetailsMain: "", ReviewContainer: "", Spotlights: "",
-  LeftListSizableContainer: "", LibraryItemBox: "", Landscape: "LibraryItemBox", AppPortraitBannerContainer: "",
+  LeftListSizableContainer: "", LibraryItemBox: "", LibraryItemBoxSubscript: "LibraryItemBox", Landscape: "LibraryItemBox", AppPortraitBannerContainer: "",
   PlayBar: "", InnerContainer: "PlayBar", PlayButtonContainer: "",
   ActionRow: "ActionButtonAndStatusPanel", ActionButtonAndStatusPanel: "", PlaySection: "ActionRow",
 };
@@ -308,12 +349,14 @@ const NO_OWNER = "76561197960265728";
 const FAKE_PURCHASE_TIME = 1620699127;
 
 // The surest sign, whatever license the unlocker fakes: LuaTools keeps Steam\config\stplug-in\<appid>.lua for every
-// game it adds (backend LuaToolsAppIds). Read at start and every minute; LuaTools adds and removes take a Steam restart.
+// game it adds (backend LuaToolsAppIds). Read at start and every 2 s.
 const stplugin = new Set();
 const stpluginDlcOnly = new Set(); // .lua files without the game's own line (DLC ONLY): not LuaTools games
+let stpluginLoaded = false; // the first read is done (the collection sync and the Steam Cloud pass wait for it)
 async function loadStplugin() {
   try {
     const r = await callBackend("LuaToolsAppIds");
+    if (!r || !("ids" in r)) return; // the backend did not answer: keep the last list
     const ids = Array.isArray(r?.ids) ? r.ids.map(Number) : []; // an empty list arrives as {}
     const dlcOnly = Array.isArray(r?.dlcOnly) ? r.dlcOnly.map(Number) : []; // DLC-only .lua files: your own games
     const same = (set, list) => list.length === set.size && list.every((id) => set.has(id));
@@ -327,12 +370,109 @@ async function loadStplugin() {
     listeners.forEach((fn) => fn());
   } catch (e) { /* keep the last list */ } finally {
     if (!stpluginLoaded) { stpluginLoaded = true; scheduleCollectionSync(); }
+    cloudOffPass();
   }
 }
-let stpluginLoaded = false; // the collection sync waits for the first list
+
+// Option cloudOffNew: Steam Cloud is turned off ONCE for each LuaTools game the plugin sees for the first time (they have no
+// cloud license, so Steam only shows sync errors). Games already known are never touched: some games save in another place
+// while cloud is off (Trees Hate You: Steam\userdata\<id>\<appid>\remote with cloud on, LocalLow with it off), so turning it
+// off on a game with progress hides that progress. "Seen" ids live in localStorage; while the option is off every game
+// counts as seen, so only games added after it is turned on are changed.
+// Cloud goes back ON (cloudOffByUs, only games this plugin turned off) when the game stops being a LuaTools game: removed from
+// LuaTools, or trimmed to DLC only (Lua DLC), where the game itself is your own. The list is read every 2 s, and a game must stay
+// new for CLOUD_WAIT.on / gone for CLOUD_WAIT.back before it is changed, so a half-written .lua or a failed read changes nothing.
+let cloudOffNew = false, cloudOptionsLoaded = false;
+const CLOUD_SEEN_KEY = "luatools-tools.cloudSeen";
+const CLOUD_OFF_KEY = "luatools-tools.cloudOffByUs";
+const CLOUD_WAIT = { on: 1500, back: 10000 };
+const cloudPending = new Map(); // "on:<appid>" / "back:<appid>" -> when it was first noticed
+const cloudBusy = new Set(); // appids being changed right now
+function cloudRead(key) {
+  try { return new Set(JSON.parse(localStorage.getItem(key) || "[]") || []); } catch (e) { return new Set(); }
+}
+function cloudMark(key, id, on) { // read again each time: changes run side by side
+  const set = cloudRead(key);
+  if (on) set.add(id); else set.delete(id);
+  try { localStorage.setItem(key, JSON.stringify([...set])); } catch (e) { /* ignore */ }
+}
+function cloudWaited(key, ms) {
+  if (!cloudPending.has(key)) cloudPending.set(key, Date.now());
+  return Date.now() - cloudPending.get(key) >= ms;
+}
+// true once Steam reports the wanted state. The details are asked for, so the game's page doesn't have to be opened first.
+async function cloudSet(id, enabled) {
+  for (let i = 0; i < 3; i++) {
+    const d = await freshDetails(id);
+    if (d && d.bCloudEnabledForApp === enabled) return true;
+    if (d) window.SteamClient?.Apps?.ToggleAppSteamCloudEnabled?.(id, enabled);
+    await pause(1000);
+  }
+  return (await freshDetails(id))?.bCloudEnabledForApp === enabled;
+}
+async function cloudTurnOff(id) {
+  cloudBusy.add(id);
+  try {
+    const before = await freshDetails(id);
+    if (!before) return; // no details yet: the next pass tries again
+    if (before.bCloudEnabledForApp === true) {
+      cloudMark(CLOUD_OFF_KEY, id, true);
+      if (!(await cloudSet(id, false))) console.warn("[LuaTools Tools] could not turn off Steam Cloud for", id);
+    }
+    cloudMark(CLOUD_SEEN_KEY, id, true);
+    cloudPending.delete("on:" + id);
+  } catch (e) { console.warn("[LuaTools Tools] could not turn off Steam Cloud for", id, e); } finally { cloudBusy.delete(id); }
+}
+async function cloudTurnBackOn(id) {
+  cloudBusy.add(id);
+  try {
+    if (await cloudSet(id, true)) {
+      cloudMark(CLOUD_OFF_KEY, id, false);
+      cloudMark(CLOUD_SEEN_KEY, id, false); // added again later: treated as a new game
+    }
+  } catch (e) { console.warn("[LuaTools Tools] could not turn Steam Cloud back on for", id, e); } finally {
+    cloudPending.delete("back:" + id); // when it failed, try again after another wait
+    cloudBusy.delete(id);
+  }
+}
+function cloudOffPass() {
+  if (!stpluginLoaded || !cloudOptionsLoaded) return;
+  const first = localStorage.getItem(CLOUD_SEEN_KEY) === null;
+  if (first && cloudOffNew && !stplugin.size) return; // a failed first read would make every existing game look new later
+  const seen = cloudRead(CLOUD_SEEN_KEY);
+  // 1. games this plugin turned cloud off for that are no longer LuaTools games (an empty list is more likely a failed read)
+  cloudRead(CLOUD_OFF_KEY).forEach((id) => {
+    if (stplugin.has(id)) { cloudPending.delete("back:" + id); return; }
+    if (cloudBusy.has(id) || !cloudWaited("back:" + id, stplugin.size ? CLOUD_WAIT.back : 60000)) return;
+    cloudTurnBackOn(id);
+  });
+  // 2. known without a change: everything while the option is off or on the very first run, and DLC-only games (your own license)
+  const known = [...stpluginDlcOnly, ...(cloudOffNew && !first ? [] : stplugin)].filter((id) => !seen.has(id) && !cloudBusy.has(id));
+  if (known.length || first) {
+    known.forEach((id) => seen.add(id));
+    try { localStorage.setItem(CLOUD_SEEN_KEY, JSON.stringify([...seen])); } catch (e) { /* ignore */ }
+  }
+  // 3. new LuaTools games
+  if (!cloudOffNew || first) return;
+  stplugin.forEach((id) => {
+    if (seen.has(id) || cloudBusy.has(id)) return;
+    if (luaAdding.has(id)) return; // Lua DLC is adding it and trims the game itself right after
+    if (!window.appStore?.GetAppOverviewByAppID?.(id)) return; // not in the library yet: Steam has no real cloud setting for it
+    if (cloudWaited("on:" + id, CLOUD_WAIT.on)) cloudTurnOff(id);
+  });
+}
+
+// every 2 s (about 6 ms a read), never two reads at once: the backend is busy for a while when it runs a script
 function watchStplugin() {
-  loadStplugin();
-  setInterval(() => { loadStplugin(); scheduleCollectionSync(); }, 60000);
+  let reading = false;
+  const read = async () => {
+    if (reading) return;
+    reading = true;
+    try { await loadStplugin(); } finally { reading = false; }
+  };
+  read();
+  setInterval(read, 2000);
+  setInterval(scheduleCollectionSync, 60000);
 }
 
 // LuaTools collection (settings page, off by default): every LuaTools game is put in the chosen Steam collection,
@@ -349,6 +489,7 @@ async function loadCollectionOptions() {
 // also called by the settings page after saving
 function setCollectionOptions(options) {
   if (options?.cardStyle) { cardStyle = options.cardStyle === "pill" ? "pill" : "outline"; outlineWidth = Math.max(1, Math.min(6, Number(options.outlineWidth) || 3)); listeners.forEach((fn) => fn()); }
+  if (options && "cloudOffNew" in options) { cloudOffNew = !!options.cloudOffNew; cloudOptionsLoaded = true; cloudOffPass(); }
   if (options?.afterUpdate) afterUpdateMode = options.afterUpdate; // the settings page passes the options it saved
   collectionOptions = { enabled: !!options?.collection && !!options?.collectionId, id: options?.collectionId || "" };
   scheduleCollectionSync(0);
@@ -488,8 +629,15 @@ function cardMark(doc, box, parent, wanted) {
   if (box.hasAttribute("data-ltt-lua") !== (wanted && outline)) box.toggleAttribute("data-ltt-lua", wanted && outline);
   // the outline is an element inside the card (Steam uses the card's own ::after, in Big Picture too)
   const ring = box.querySelector(":scope > .ltt-outline");
-  if (wanted && outline && !ring) { const r = doc.createElement("span"); r.className = "ltt-outline"; box.appendChild(r); }
-  else if ((!wanted || !outline) && ring) ring.remove();
+  let ringEl = ring;
+  if (wanted && outline && !ring) { ringEl = doc.createElement("span"); ringEl.className = "ltt-outline"; box.appendChild(ringEl); }
+  else if ((!wanted || !outline) && ring) { ring.remove(); ringEl = null; }
+  // Big Picture hangs the date bar (LibraryItemBoxSubscript) 24px below the card box: the outline has to reach it.
+  // An attribute on the outline, not a class on the card (Steam rewrites the card classes on controller focus).
+  if (ringEl) {
+    const sub = !!box.querySelector(S(":scope > .LibraryItemBoxSubscript"));
+    if (ringEl.hasAttribute("data-sub") !== sub) ringEl.toggleAttribute("data-sub", sub);
+  }
   let pill = parent.querySelector(":scope > .ltt-card");
   if (wanted && !outline && !pill) {
     pill = doc.createElement("span");
@@ -2212,6 +2360,8 @@ function mountSettings(root) {
   const unlockDlc = el(doc, "input", { type: "checkbox" });
   const achievements = el(doc, "input", { type: "checkbox" });
   const offline = el(doc, "input", { type: "checkbox" });
+  const cloudOffNew = el(doc, "input", { type: "checkbox" });
+  const hideAddedPopup = el(doc, "input", { type: "checkbox" });
   const syncOverlay = () => {
     overlay.disabled = !buildExperimental.checked;
     overlay.closest(".ltt-s-check")?.toggleAttribute("data-disabled", overlay.disabled);
@@ -2341,6 +2491,13 @@ function mountSettings(root) {
         check(cardStyleInputs.pill, "LUATOOLS pill", "A small pill at the top of the card, like Steam's New to Library banner.")),
       el(doc, "label", { style: "display: flex; gap: 10px; align-items: center; margin-top: 12px;" }, outlineWidthInput, el(doc, "span", { textContent: "Outline thickness (1 to 6 px)" }))),
     el(doc, "section.ltt-s-section", {},
+      el(doc, "h2", { textContent: "Steam Cloud" }),
+      el(doc, "p.ltt-s-hint", { textContent: "LuaTools games have no Steam Cloud license, so Steam shows cloud sync errors on them. Some games also save in a different place while Steam Cloud is off, so turning it off for a game that already has progress can hide that progress. This only touches games added from now on." }),
+      el(doc, "div.ltt-s-checks", {}, check(cloudOffNew, "Turn off Steam Cloud for newly added games", "Once per game, the first time the plugin sees it. Games already in your library are never changed, and you can turn it back on in the game's Properties."))),
+    el(doc, "section.ltt-s-section", {},
+      el(doc, "h2", { textContent: "Store pages" }),
+      el(doc, "div.ltt-s-checks", {}, check(hideAddedPopup, "Hide LuaTools' \"Added Games\" popup", "The list of recently added games that LuaTools shows on the store after Steam restarts."))),
+    el(doc, "section.ltt-s-section", {},
       el(doc, "h2", { textContent: "After a game update" }),
       el(doc, "p.ltt-s-hint", { textContent: "A game update puts the game's own files back, which undoes Goldberg, SmokeAPI and lua.tools fixes. The plugin checks when a download finishes, and on a game's page." }),
       el(doc, "div.ltt-s-checks", {},
@@ -2442,6 +2599,8 @@ function mountSettings(root) {
     unlockDlc.checked = o.unlockDlc !== false;
     achievements.checked = o.achievements !== false;
     offline.checked = !!o.offline;
+    cloudOffNew.checked = !!o.cloudOffNew;
+    hideAddedPopup.checked = !!o.hideAddedPopup;
     (autoDrm[o.autoDrm] || autoDrm.luatools).checked = true;
     (afterUpdate[o.afterUpdate] || afterUpdate.ask).checked = true;
     (cardStyleInputs[o.cardStyle] || cardStyleInputs.outline).checked = true;
@@ -2487,21 +2646,23 @@ function mountSettings(root) {
     setStatus("Saving…");
     const r = await callBackend("SaveSettings", {
       identity: { name: name.value.trim(), steamid: steamid.value.trim(), language: language.value, country: country.value.trim() },
-      options: { build: buildExperimental.checked ? "experimental" : "regular", overlay: overlay.checked, unlockDlc: unlockDlc.checked, achievements: achievements.checked, offline: offline.checked,
+      options: { build: buildExperimental.checked ? "experimental" : "regular", overlay: overlay.checked, unlockDlc: unlockDlc.checked, achievements: achievements.checked, offline: offline.checked, cloudOffNew: cloudOffNew.checked, hideAddedPopup: hideAddedPopup.checked,
         autoDrm: Object.keys(autoDrm).find((v) => autoDrm[v].checked) || "luatools",
         afterUpdate: Object.keys(afterUpdate).find((v) => afterUpdate[v].checked) || "ask",
         cardStyle: cardStyleInputs.pill.checked ? "pill" : "outline", outlineWidth: Math.max(1, Math.min(6, Math.round(Number(outlineWidthInput.value) || 3))),
         collection: collectionOn.checked && !!collectionId, collectionId },
     });
+    // first the answer, so a problem while applying the options can't leave the page on "Saving..."
+    if (alive) {
+      saveButton.disabled = false;
+      setStatus(r.success ? "Saved" : r.error || "Saving failed.", r.success ? "ok" : "err");
+    }
     if (r.success) {
-      setCollectionOptions({ collection: collectionOn.checked && !!collectionId, collectionId, // library.js: sync now
+      setCollectionOptions({ collection: collectionOn.checked && !!collectionId, collectionId, cloudOffNew: cloudOffNew.checked, // library.js: sync now
         afterUpdate: Object.keys(afterUpdate).find((v) => afterUpdate[v].checked) || "ask",
         cardStyle: cardStyleInputs.pill.checked ? "pill" : "outline", outlineWidth: Math.max(1, Math.min(6, Math.round(Number(outlineWidthInput.value) || 3))) });
       if (collectionOn.checked) setTimeout(() => alive && fillCollections(collectionId), 1500); // counts after the sync
     }
-    if (!alive) return;
-    saveButton.disabled = false;
-    setStatus(r.success ? "Saved" : r.error || "Saving failed.", r.success ? "ok" : "err");
   }
 
   async function changeAvatar(method, data, waiting) {

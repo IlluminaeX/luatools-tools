@@ -2,7 +2,8 @@
 
 A Millennium plugin for games you added with LuaTools: it marks them in your library and gives them a few tools.
 
-- **Library:** a light purple "ADDED VIA LUATOOLS" pill under the Play button, a "LUATOOLS" pill on home cards, and a
+- **Library:** a light purple "ADDED VIA LUATOOLS" pill under the Play button, a purple outline (or a "LUATOOLS"
+  pill, your choice on the settings page) on cards and Big Picture tiles, and a
   small purple pill in the left game list. The review prompt is hidden on those games, since they can't be reviewed.
   A game counts as a LuaTools game when LuaTools has its `<appid>.lua` in `Steam\config\stplug-in` and that file adds
   the game itself (a Lua DLC file doesn't), or Steam shows
@@ -11,7 +12,9 @@ A Millennium plugin for games you added with LuaTools: it marks them in your lib
   box. Ticked, the game list and every collection page (the card grids) show only LuaTools games, and the My games
   card page opens. Nothing is put in a collection. It stays on after a restart until you untick it.
 - **Store:** on the store page of a game LuaTools added, a box like Steam's "in your library" one, with a Play Now
-  button (it installs the game first if needed).
+  button (it installs the game first if needed). On other games' pages, if LuaTools' own "Add via LuaTools" button is
+  missing, the plugin adds one. LuaTools' "Game Added!" popup gets a **View in Library** button, and a source check that
+  hangs on "Checking availability..." is started again.
 - **Game page tools** (right of the Play button on LuaTools games; games you own or didn't add with LuaTools always
   get UNLOCK DLCS, ONLINE FIX and FIXES while installed, and ONLINE FIX when not installed):
   - **REMOVE DRM** (installed games): checks every .exe in the game's folder (subfolders too) for SteamStub and runs
@@ -74,6 +77,10 @@ A Millennium plugin for games you added with LuaTools: it marks them in your lib
   - LuaTools collection (off by default): puts every LuaTools game in a Steam collection you pick or make, both the
     ones in your library and the ones you add later, and keeps every other game out of it. Picking a collection that
     already has other games in it says how many will be taken out, and Save needs a second click.
+  - Steam Cloud for new games (off by default): turns Steam Cloud off for each game you add with LuaTools from then on,
+    a few seconds after it's in your library, and back on when you remove it from LuaTools. Games you already have and
+    games you only add DLC for are left alone.
+  - Store pages: hide the "Added Games" popup LuaTools shows on the store after a Steam restart (off by default).
   - Which Goldberg and Steamless copies were found.
   - lua.tools account: "Sign in with Discord" opens lua.tools' Discord sign-in in your browser. The plugin keeps its
     own sign-in (encrypted for your Windows user in `lua-tools-session.dat`), separate from the LuaTools app's.

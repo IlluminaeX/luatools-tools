@@ -88,7 +88,7 @@ end
 -- options used when Goldberg is applied; "applied" remembers which games got it (appid -> { folder, dlls }).
 -- autoDrm: remove SteamStub DRM when a download finishes, for "luatools" games only, "all" games, or "off"
 -- collection / collectionId: keep every LuaTools game in that Steam collection (library.js syncCollection), off by default
-local DEFAULT_OPTIONS = { build = "regular", overlay = false, unlockDlc = true, achievements = true, offline = false, autoDrm = "luatools", collection = false, collectionId = "", afterUpdate = "ask", cardStyle = "outline", outlineWidth = 3 }
+local DEFAULT_OPTIONS = { build = "regular", overlay = false, unlockDlc = true, achievements = true, offline = false, autoDrm = "luatools", collection = false, collectionId = "", afterUpdate = "ask", cardStyle = "outline", outlineWidth = 3, cloudOffNew = false, hideAddedPopup = false }
 local AUTO_DRM = { off = true, luatools = true, all = true }
 -- afterUpdate: when a game update undoes Goldberg, SmokeAPI or a lua.tools fix, put it back by itself ("auto"),
 -- ask on the game page and in a notification ("ask"), or do nothing ("off")
@@ -272,6 +272,11 @@ function RemoveDrm(payload)
 end
 
 -- everything the settings page shows
+-- the few options store pages need (store.js); GetSettings also holds the Goldberg identity, which web pages don't need
+function StoreOptions()
+    return json.encode({ success = true, hideAddedPopup = load_settings().options.hideAddedPopup })
+end
+
 function GetSettings()
     local settings = load_settings()
     local user = read_file(GSE_DIR .. "\\configs.user.ini") or ""

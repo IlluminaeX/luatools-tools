@@ -74,8 +74,9 @@ const STORE_CSS = ${JSON.stringify(read("store.css") + "\n" + read("addpopup.css
 ${read("addpopup.js")}
 ${read("store.js")}
 exports.default = async function () {
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startStore);
-  else startStore();
+  const start = () => { hideAddedGames(); startStore(); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
 };
 `;
 

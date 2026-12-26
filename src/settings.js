@@ -65,6 +65,8 @@ function mountSettings(root) {
   const unlockDlc = el(doc, "input", { type: "checkbox" });
   const achievements = el(doc, "input", { type: "checkbox" });
   const offline = el(doc, "input", { type: "checkbox" });
+  const cloudOffNew = el(doc, "input", { type: "checkbox" });
+  const hideAddedPopup = el(doc, "input", { type: "checkbox" });
   const syncOverlay = () => {
     overlay.disabled = !buildExperimental.checked;
     overlay.closest(".ltt-s-check")?.toggleAttribute("data-disabled", overlay.disabled);
@@ -194,6 +196,13 @@ function mountSettings(root) {
         check(cardStyleInputs.pill, "LUATOOLS pill", "A small pill at the top of the card, like Steam's New to Library banner.")),
       el(doc, "label", { style: "display: flex; gap: 10px; align-items: center; margin-top: 12px;" }, outlineWidthInput, el(doc, "span", { textContent: "Outline thickness (1 to 6 px)" }))),
     el(doc, "section.ltt-s-section", {},
+      el(doc, "h2", { textContent: "Steam Cloud" }),
+      el(doc, "p.ltt-s-hint", { textContent: "LuaTools games have no Steam Cloud license, so Steam shows cloud sync errors on them. Some games also save in a different place while Steam Cloud is off, so turning it off for a game that already has progress can hide that progress. This only touches games added from now on." }),
+      el(doc, "div.ltt-s-checks", {}, check(cloudOffNew, "Turn off Steam Cloud for newly added games", "Once per game, the first time the plugin sees it. Games already in your library are never changed, and you can turn it back on in the game's Properties."))),
+    el(doc, "section.ltt-s-section", {},
+      el(doc, "h2", { textContent: "Store pages" }),
+      el(doc, "div.ltt-s-checks", {}, check(hideAddedPopup, "Hide LuaTools' \"Added Games\" popup", "The list of recently added games that LuaTools shows on the store after Steam restarts."))),
+    el(doc, "section.ltt-s-section", {},
       el(doc, "h2", { textContent: "After a game update" }),
       el(doc, "p.ltt-s-hint", { textContent: "A game update puts the game's own files back, which undoes Goldberg, SmokeAPI and lua.tools fixes. The plugin checks when a download finishes, and on a game's page." }),
       el(doc, "div.ltt-s-checks", {},
@@ -295,6 +304,8 @@ function mountSettings(root) {
     unlockDlc.checked = o.unlockDlc !== false;
     achievements.checked = o.achievements !== false;
     offline.checked = !!o.offline;
+    cloudOffNew.checked = !!o.cloudOffNew;
+    hideAddedPopup.checked = !!o.hideAddedPopup;
     (autoDrm[o.autoDrm] || autoDrm.luatools).checked = true;
     (afterUpdate[o.afterUpdate] || afterUpdate.ask).checked = true;
     (cardStyleInputs[o.cardStyle] || cardStyleInputs.outline).checked = true;
@@ -340,21 +351,23 @@ function mountSettings(root) {
     setStatus("Saving…");
     const r = await callBackend("SaveSettings", {
       identity: { name: name.value.trim(), steamid: steamid.value.trim(), language: language.value, country: country.value.trim() },
-      options: { build: buildExperimental.checked ? "experimental" : "regular", overlay: overlay.checked, unlockDlc: unlockDlc.checked, achievements: achievements.checked, offline: offline.checked,
+      options: { build: buildExperimental.checked ? "experimental" : "regular", overlay: overlay.checked, unlockDlc: unlockDlc.checked, achievements: achievements.checked, offline: offline.checked, cloudOffNew: cloudOffNew.checked, hideAddedPopup: hideAddedPopup.checked,
         autoDrm: Object.keys(autoDrm).find((v) => autoDrm[v].checked) || "luatools",
         afterUpdate: Object.keys(afterUpdate).find((v) => afterUpdate[v].checked) || "ask",
         cardStyle: cardStyleInputs.pill.checked ? "pill" : "outline", outlineWidth: Math.max(1, Math.min(6, Math.round(Number(outlineWidthInput.value) || 3))),
         collection: collectionOn.checked && !!collectionId, collectionId },
     });
+    // first the answer, so a problem while applying the options can't leave the page on "Saving..."
+    if (alive) {
+      saveButton.disabled = false;
+      setStatus(r.success ? "Saved" : r.error || "Saving failed.", r.success ? "ok" : "err");
+    }
     if (r.success) {
-      setCollectionOptions({ collection: collectionOn.checked && !!collectionId, collectionId, // library.js: sync now
+      setCollectionOptions({ collection: collectionOn.checked && !!collectionId, collectionId, cloudOffNew: cloudOffNew.checked, // library.js: sync now
         afterUpdate: Object.keys(afterUpdate).find((v) => afterUpdate[v].checked) || "ask",
         cardStyle: cardStyleInputs.pill.checked ? "pill" : "outline", outlineWidth: Math.max(1, Math.min(6, Math.round(Number(outlineWidthInput.value) || 3))) });
       if (collectionOn.checked) setTimeout(() => alive && fillCollections(collectionId), 1500); // counts after the sync
     }
-    if (!alive) return;
-    saveButton.disabled = false;
-    setStatus(r.success ? "Saved" : r.error || "Saving failed.", r.success ? "ok" : "err");
   }
 
   async function changeAvatar(method, data, waiting) {
