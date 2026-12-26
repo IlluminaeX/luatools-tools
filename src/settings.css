@@ -60,3 +60,9 @@ select.ltt-s-input option { background: #23262e; color: var(--ltt-s-text); }
 
 /* fully round buttons (themes force a radius on every button with !important) */
 html body .ltt-s-btn.ltt-s-btn.ltt-s-btn.ltt-s-btn { border-radius: var(--vf-btn-radius, 999px) !important; }
+
+/* Steam Cloud: the games left on, each with a box for its save folder */
+.ltt-s-saves:not(:empty) { margin-top: 14px; }
+.ltt-s-save { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 13px; }
+.ltt-s-save .ltt-s-status { line-height: 1.4; overflow-wrap: anywhere; }
+.ltt-s-save .ltt-s-buttons:empty { display: none; }

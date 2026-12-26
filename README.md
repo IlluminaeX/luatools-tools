@@ -77,9 +77,13 @@ A Millennium plugin for games you added with LuaTools: it marks them in your lib
   - LuaTools collection (off by default): puts every LuaTools game in a Steam collection you pick or make, both the
     ones in your library and the ones you add later, and keeps every other game out of it. Picking a collection that
     already has other games in it says how many will be taken out, and Save needs a second click.
-  - Steam Cloud for new games (off by default): turns Steam Cloud off for each game you add with LuaTools from then on,
-    a few seconds after it's in your library, and back on when you remove it from LuaTools. Games you already have and
-    games you only add DLC for are left alone.
+  - Steam Cloud: a switch (off by default) turns Steam Cloud off for each game you add with LuaTools from then on, and a
+    button does it for the LuaTools games you already have. Most games save in a normal folder, so nothing changes for them.
+    Some save only in Steam's own folder: the plugin looks for the game's local folder and copies their saves there, or leaves cloud on
+    when it can't find it. If a different save is already there, the newest one is used and a replaced one is backed up. Games left on are
+    listed with a box: paste the game's save folder and press Submit (a folder you paste asks before replacing a save),
+    or press "Turn off anyway" to try the game without cloud: no save is touched, and turning cloud back on brings Steam's save back. Cloud goes back on when you
+    remove the game from LuaTools, unless that would hide saves made while it was off.
   - Store pages: hide the "Added Games" popup LuaTools shows on the store after a Steam restart (off by default).
   - Which Goldberg and Steamless copies were found.
   - lua.tools account: "Sign in with Discord" opens lua.tools' Discord sign-in in your browser. The plugin keeps its

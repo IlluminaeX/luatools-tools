@@ -105,6 +105,7 @@ local function load_settings()
     if data.options.cardStyle ~= "pill" then data.options.cardStyle = "outline" end
     data.options.outlineWidth = math.max(1, math.min(6, math.floor(data.options.outlineWidth + 0.5)))
     if type(data.applied) ~= "table" then data.applied = {} end
+    if type(data.saveFolders) ~= "table" then data.saveFolders = {} end -- appid -> save folder the user gave (CloudCheck)
     return data
 end
 
@@ -579,6 +580,435 @@ function LuaDlcOnly(payload)
     end
     return json.encode({ success = false, error = "Unknown action." })
 end
+-------------------------------------------------------------------------------------------- Steam Cloud saves ---
+-- Two kinds of Steam Cloud games (library.js cloudTurnOff):
+--  "auto": the game saves in a normal folder and Steam only copies from it (appinfo ufs > savefiles). Cloud can go off freely.
+--  "api" : the game saves through Steam, into userdata\<account>\<appid>\remote. With cloud off it looks somewhere else, and
+--          Steam records nowhere where that is, so LOCAL_SAVES lists only places checked on a real game.
+-- keeps_local: the game writes its own local copy next to the Steam one all the time (Jackbox games: same text, other line ends;
+-- checked 2026-12-26 on 12 games, where they differed the local one was the newer), so an equal or newer local file is the save.
+-- Altf42 keeps the same files there (seen 2026-12-26; one has no .sav in the cloud), Avatar Legends in its game folder ("install"; its exe
+-- says "using local savedata only" without cloud), Isaac see isaac_place.
+local LOCAL_SAVES = {
+    [4171850] = { dir = "LocalLow\\tykenn games\\Trees Hate You" },
+    [2187230] = { dir = "Local\\ALTF42\\Saved\\SaveGames", ext = ".sav" },
+    [2424420] = { install = "save" },
+    [250900] = { isaac = true },
+    -- Wallpaper Engine: everything is in its own config.json, remote has one small stats file (played with cloud off 2026-12-26).
+    [431960] = { nothing = true },
+    -- Deleted Wiki: the save is its own database here, one folder per Steam account; Steam's folder only gets a copy, also with cloud off
+    -- (its code, and the user played it with cloud off 2026-12-26). Nothing to copy.
+    [5204830] = { database = "Roaming\\Deleted Wiki" },
+}
+for appid, folder in pairs({
+    [397460] = "The Jackbox Party Pack 2", [434170] = "The Jackbox Party Pack 3", [610180] = "The Jackbox Party Pack 4",
+    [774461] = "The Jackbox Party Pack 5", [1005300] = "The Jackbox Party Pack 6", [1211630] = "The Jackbox Party Pack 7",
+    [1552350] = "The Jackbox Party Pack 8", [1850960] = "The Jackbox Party Pack 9", [2216830] = "The Jackbox Party Pack 10",
+    [3364070] = "The Jackbox Party Pack 11", [4199960] = "The Jackbox Party Pack 12", [2652000] = "The Jackbox Naughty Pack",
+    [442070] = "Drawful 2", [5054700] = "Fakin It XL",
+}) do LOCAL_SAVES[appid] = { dir = "Local\\Jackbox Games\\" .. folder, keeps_local = true } end
+
+local function u32(data, at) -- little endian, "at" counts from 1
+    local a, b, c, d = data:byte(at, at + 3)
+    return d and a + b * 256 + c * 65536 + d * 16777216 or nil
+end
+
+-- Reads one app's data (Valve's binary KeyValues): entries of a type byte, the number of the entry's name and a value; type 0 is a
+-- section, 8 ends one. Answer: the kind, from the appinfo > ufs section (quota, savefiles).
+local function cloud_section(data, names)
+    local pos, depth, path = 1, 0, {}
+    local quota, folders = false, false
+    while pos <= #data do
+        local kind = data:byte(pos)
+        pos = pos + 1
+        if kind == 8 then
+            depth = depth - 1
+            if depth <= 0 then break end
+        else
+            local key = u32(data, pos)
+            if not key then return "unknown" end
+            local name = names[key]
+            pos = pos + 4
+            if kind == 0 then
+                depth = depth + 1
+                path[depth] = name
+                if depth == 4 and path[2] == "ufs" and path[3] == "savefiles" then folders = true end
+            elseif kind == 1 then
+                local stop = data:find("\0", pos, true)
+                if not stop then return "unknown" end
+                if depth == 2 and path[2] == "ufs" and name == "quota" then quota = (tonumber(data:sub(pos, stop - 1)) or 0) ~= 0 end
+                pos = stop + 1
+            elseif kind == 2 or kind == 3 or kind == 4 or kind == 6 then
+                if kind == 2 and depth == 2 and path[2] == "ufs" and name == "quota" then quota = u32(data, pos) ~= 0 end
+                pos = pos + 4
+            elseif kind == 7 or kind == 10 then
+                if depth == 2 and path[2] == "ufs" and name == "quota" then quota = data:sub(pos, pos + 7) ~= ("\0"):rep(8) end
+                pos = pos + 8
+            else
+                return "unknown" -- a type this reader doesn't know
+            end
+        end
+    end
+    if path[1] ~= "appinfo" then return "unknown" end
+    if folders then return "auto" end
+    return quota and "api" or "none"
+end
+
+-- "auto" | "api" | "none" | "unknown". Steam\appcache\appinfo\appinfo_XX.vdf (Steam's 2026 format): a 44 byte header (0x0756442A;
+-- at 16: app count, index size, string count, strings size), an index of 80 bytes an app (id, offset, size), the key names,
+-- then the data (see cloud_section).
+local function cloud_kind(appid)
+    local dir = fs.join(STEAM_DIR, "appcache", "appinfo")
+    for i = 0, 255 do
+        local file = io.open(dir .. string.format("\\appinfo_%02x.vdf", i), "rb")
+        if file then
+            local head = file:read(44) or ""
+            local count, index_size, strings_size = u32(head, 17), u32(head, 21), u32(head, 29)
+            if #head == 44 and u32(head, 1) == 0x0756442A and count > 0 and index_size == count * 80 then
+                local index = file:read(index_size) or ""
+                for n = 0, count - 1 do
+                    if u32(index, n * 80 + 1) == appid then
+                        local names = file:read(strings_size) or ""
+                        local offset, size = u32(index, n * 80 + 5), u32(index, n * 80 + 9)
+                        file:seek("set", 44 + index_size + strings_size + offset + 20) -- 20: the app's checksum
+                        local data = file:read(size - 20) or ""
+                        file:close()
+                        local list = {}
+                        local at = 0
+                        for name in names:gmatch("(%Z*)%z") do list[at] = name; at = at + 1 end
+                        return cloud_section(data, list)
+                    end
+                end
+            end
+            file:close()
+        end
+    end
+    return "unknown"
+end
+
+-- every file under dir as a path relative to it; nil when a folder can't be read
+local function files_under(dir, prefix, found)
+    found = found or {}
+    local ok, entries = pcall(fs.list, dir)
+    if not ok or type(entries) ~= "table" then return nil end
+    for _, entry in ipairs(entries) do
+        local name = tostring(entry.name or "")
+        if entry.is_directory then
+            if not files_under(dir .. "\\" .. name, (prefix or "") .. name .. "\\", found) then return nil end
+        elseif entry.is_file and name:lower() ~= "steam_autocloud.vdf" then
+            found[#found + 1] = (prefix or "") .. name
+        end
+    end
+    return found
+end
+
+local function modified(path)
+    local ok, time = pcall(fs.last_write_time, path)
+    return ok and tonumber(time) or nil
+end
+
+-- A save folder the user typed on the settings page, e.g. %LOCALAPPDATA%\Game\Saved\SaveGames. Answer: the full path, or nil + why not.
+local function save_folder(typed)
+    local path = text(typed):gsub("[\"%c]", ""):gsub("/", "\\"):match("^%s*(.-)%s*$")
+    local unknown
+    path = path:gsub("%%([^%%\\]+)%%", function(name)
+        local value = os.getenv(name)
+        if not value or value == "" then unknown = name end
+        return value or ""
+    end)
+    if unknown then return nil, "%" .. unknown .. "% isn't a folder name Windows knows." end
+    path = path:gsub("(.)\\+", "%1\\"):gsub("\\$", "")
+    if path == "" then return nil, "Paste the game's save folder first." end
+    if not path:match("^%a:\\[^\\]") or path:sub(3):find('[:*?<>|%%]') then return nil, "That isn't a full folder path (like %LOCALAPPDATA%\\Game\\Saved)." end
+    if (path .. "\\"):find("\\%.%.?\\") then return nil, "Use the full path, without \"..\"." end
+    local low = path:lower()
+    local profile = (os.getenv("USERPROFILE") or "?"):lower()
+    local windows = (os.getenv("SystemRoot") or "C:\\Windows"):lower()
+    for _, wide in ipairs({ profile, profile .. "\\appdata", profile .. "\\appdata\\local", profile .. "\\appdata\\locallow", profile .. "\\appdata\\roaming",
+        profile .. "\\documents", profile .. "\\documents\\my games", profile .. "\\saved games", profile .. "\\desktop", LOCALAPPDATA:lower(), APPDATA:lower() }) do
+        if low == wide then return nil, "That folder holds many programs' files. Paste the game's own save folder inside it." end
+    end
+    local steam = STEAM_DIR:gsub("/", "\\"):lower()
+    if (low .. "\\"):find(windows .. "\\", 1, true) == 1 then return nil, "That's a Windows system folder." end
+    if low == steam or (low .. "\\"):find(steam .. "\\userdata\\", 1, true) == 1 then return nil, "That's Steam's own folder. Paste the folder the game uses without Steam Cloud." end
+    if fs.exists(path) and exists(path) then return nil, "That's a file. Paste the folder it is in." end
+    return path
+end
+
+-- ---- finding a game's local save folder by itself ----
+-- The game's folder is looked for by its name in the usual places and in its install folder, then the folder in it that holds files
+-- named like the saves in remote. Both have to fit, and only one folder may: otherwise nothing is guessed.
+local function plain(name) return (tostring(name or ""):lower():gsub("[^%w]", "")) end
+
+local function folders_in(dir)
+    local ok, entries = pcall(fs.list, dir)
+    local list = {}
+    for _, entry in ipairs(ok and type(entries) == "table" and entries or {}) do
+        if entry.is_directory then list[#list + 1] = tostring(entry.name or "") end
+    end
+    return list
+end
+
+local function find_saves(files, title, install)
+    local wanted, top = {}, 0
+    for _, name in ipairs(files) do
+        if not name:find("\\", 1, true) then
+            top = top + 1
+            wanted[name:lower()] = true
+            if not name:find(".", 1, true) then wanted[name:lower() .. ".sav"] = true end
+        end
+    end
+    if top == 0 then return nil end
+    local game = plain(title):gsub("^the", "")
+    local places = {}
+    if install and install:match("^%a:\\[^\\]+\\") then places[1] = install end
+    local profile = os.getenv("USERPROFILE")
+    if #game >= 4 and profile then
+        local function fits(name)
+            local folder = plain(name):gsub("^the", "")
+            if #folder < 4 then return false end
+            return folder:find(game, 1, true) ~= nil or (#folder >= 6 and game:find(folder, 1, true) ~= nil)
+        end
+        local local_, documents = profile .. "\\AppData\\", { profile .. "\\Documents", (os.getenv("OneDrive") or profile) .. "\\Documents" }
+        local roots = { local_ .. "Local", local_ .. "LocalLow", local_ .. "Roaming", profile .. "\\Saved Games", documents[1], documents[1] .. "\\My Games" }
+        if documents[2] ~= documents[1] then roots[7], roots[8] = documents[2], documents[2] .. "\\My Games" end
+        for i, root in ipairs(roots) do
+            for _, name in ipairs(folders_in(root)) do
+                if fits(name) then places[#places + 1] = root .. "\\" .. name
+                elseif i <= 3 and name ~= "Temp" and name ~= "Packages" and name ~= "Microsoft" then -- <maker>\<game>
+                    for _, inner in ipairs(folders_in(root .. "\\" .. name)) do
+                        if fits(inner) then places[#places + 1] = root .. "\\" .. name .. "\\" .. inner end
+                    end
+                end
+            end
+        end
+    end
+    local best, best_count, tie, looked = nil, 0, false, 0
+    local seen = {}
+    local function walk(dir, depth)
+        if looked > 600 or seen[dir:lower()] then return end
+        seen[dir:lower()] = true
+        looked = looked + 1
+        local ok, entries = pcall(fs.list, dir)
+        if not ok or type(entries) ~= "table" then return end
+        local count = 0
+        for _, entry in ipairs(entries) do
+            local name = tostring(entry.name or ""):lower()
+            if entry.is_file and wanted[name] then count = count + 1 end
+            if entry.is_directory and not entry.is_symlink and depth < 5 and not name:find("backup", 1, true) and not name:find("cache", 1, true) and name:sub(1, 1) ~= "." then
+                walk(dir .. "\\" .. entry.name, depth + 1)
+            end
+        end
+        if count > best_count then best, best_count, tie = dir, count, false
+        elseif count > 0 and count == best_count then tie = true end
+    end
+    for _, place in ipairs(places) do walk(place, 0) end
+    if best and not tie and looked <= 600 and best_count * 2 >= top then return best end
+    return nil
+end
+
+-- The Binding of Isaac: with cloud off it reads Documents\My Games\<its version's folder>, without the prefix its cloud files carry,
+-- and only when options.ini there says SteamCloud=0 (the game's own switch). savedatapath.txt in the game folder tells where that is.
+local function isaac_place(install)
+    local about = install and read_file(install .. "\\savedatapath.txt")
+    local current = about and about:match("Save Data Path:%s*([^\r\n]+)")
+    local base = current and current:gsub("/", "\\"):gsub("\\+$", ""):match("^(%a:\\.*)\\[^\\]+$")
+    if not base then return nil, "install the game and start it once, then try again" end
+    local versions = { { "rep+", "Repentance+" }, { "rep_", "Repentance" }, { "abp_", "Afterbirth+" }, { "ab_", "Afterbirth" }, { "", "Rebirth" } }
+    return {
+        dir = base,
+        path = function(name)
+            for _, v in ipairs(versions) do
+                if name:sub(1, #v[1]) == v[1] then return base .. "\\Binding of Isaac " .. v[2] .. "\\" .. name:sub(#v[1] + 1) end
+            end
+        end,
+        -- before the switch: every version with saves needs its options.ini
+        ready = function(paths)
+            for _, path in ipairs(paths) do
+                if not (read_file(path:match("^(.*)\\") .. "\\options.ini") or ""):find("SteamCloud=%d") then
+                    return "start the game once so it makes its options.ini, then try again"
+                end
+            end
+        end,
+        finish = function(paths)
+            for _, path in ipairs(paths) do
+                local file = path:match("^(.*)\\") .. "\\options.ini"
+                local options = read_file(file) or ""
+                local new = options:gsub("SteamCloud=%d", "SteamCloud=0")
+                if new ~= options and not (write_file(file, new) and read_file(file) == new) then return "could not change its options.ini" end
+            end
+        end,
+    }
+end
+
+-- May Steam Cloud go off for this game without hiding a save?
+-- Payload { appid, account (32-bit Steam account id), copy (bool), folder (typed by the user), choice, title, install (the
+-- game's name and install folder, to find its saves) }.
+-- Answer { success, kind, safe, saves (files in remote), copied, folder, found (by itself), kept (local save is newer), backup, reason, ask }. copy = true also puts the saves in the game's
+-- local folder: a folder typed now, one typed before (settings.json saveFolders), one from LOCAL_SAVES or one find_saves finds.
+-- In a folder the plugin knows or found, the newest save wins (user's wish) and a replaced one is backed up. remote is never changed, so
+-- turning cloud on again always brings the old save back. "ask" says what only the user can decide; "choice" is their answer:
+--   ask "create"   the folder doesn't exist                     -> "create"
+--   ask "names"    its files have other names than the saves    -> "copy" (add the saves) | "keep" (copy nothing)
+--   ask "conflict" a different save is there (localNewer)       -> "keep" (copy nothing) | "steam" (replace; the old ones are kept in
+--                  the data folder's save-backups\<appid>-<time>)
+function CloudCheck(payload)
+    local request = decode(payload)
+    local appid = request and tonumber(request.appid)
+    local account = request and tonumber(request.account)
+    if not appid or appid <= 0 or appid % 1 ~= 0 or not account or account <= 0 or account % 1 ~= 0 then
+        return json.encode({ success = false, error = "Unknown game or account." })
+    end
+    local id = string.format("%d", appid)
+    local typed
+    if type(request.folder) == "string" then
+        local why
+        typed, why = save_folder(request.folder)
+        if not typed then return json.encode({ success = false, error = why }) end
+    end
+    local answer = { success = true, kind = cloud_kind(appid), safe = false, saves = 0, copied = 0 }
+    local choice = request.copy and request.choice or nil
+    local function finish(reason, ask)
+        answer.reason, answer.ask = reason, ask
+        answer.safe = reason == nil
+        if answer.safe and typed and request.copy then
+            local settings = load_settings()
+            settings.saveFolders[id] = typed
+            if not save_settings(settings) then logger:info("Could not remember the save folder of " .. id) end
+        end
+        return json.encode(answer)
+    end
+    local remote = fs.join(STEAM_DIR, "userdata", string.format("%d", account), id, "remote")
+    if not fs.exists(remote) then return finish() end
+    local files = files_under(remote)
+    if not files then return finish("could not read the save folder") end
+    answer.saves = #files
+    if #files == 0 then return finish() end
+
+    local place = LOCAL_SAVES[appid]
+    local appdata = LOCALAPPDATA:match("^(.*)\\[^\\]+$")
+    local target = typed or load_settings().saveFolders[id]
+    local given = target ~= nil -- by the user: they decide when saves differ
+    local install = text(request.install):gsub("/", "\\"):gsub("\\+$", "")
+    if not install:match("^%a:\\") then install = nil end
+    if given then place = {}
+    elseif place and place.isaac then
+        local why
+        place, why = isaac_place(install)
+        if not place then return finish(why) end
+        target = place.dir
+    elseif place and place.nothing then return finish()
+    elseif place and place.database and appdata then
+        answer.folder = appdata .. "\\" .. place.database
+        -- the account as a SteamID64, as text: too big for a Lua number
+        local own = answer.folder .. "\\steam-76561" .. string.format("%.0f", 197960265728 + account)
+        if #folders_in(own .. "\\IndexedDB") > 0 then return finish() end
+        return finish("start the game once with Steam Cloud on so it makes its own save, then try again")
+    elseif place and place.install then
+        if not install then return finish("it saves in its game folder, so install it first") end
+        target = install .. "\\" .. place.install
+    elseif place and appdata then target = appdata .. "\\" .. place.dir
+    else
+        place = {}
+        target = find_saves(files, request.title, install)
+        if not target then return finish("its saves are in Steam's folder and its local folder isn't known") end
+        answer.found = true
+    end
+    answer.folder = target
+    local function local_path(name)
+        if place.path then return place.path(name) end
+        local path = target .. "\\" .. name
+        if not name:match("%.[^\\]*$") and (place.ext or (not fs.exists(path) and fs.exists(path .. ".sav"))) then return path .. ".sav" end
+        return path
+    end
+    local paths = {}
+    for i, name in ipairs(files) do paths[i] = local_path(name) end
+    if place.ready then
+        local why = place.ready(paths)
+        if why then return finish(why) end
+    end
+
+    local missing, different, found = {}, {}, 0
+    local newest_here, newest_steam = 0, 0 -- the save as a whole: files of two saves are never mixed
+    for _, name in ipairs(files) do
+        local from, to = remote .. "\\" .. name, local_path(name)
+        if not fs.exists(to) then
+            missing[#missing + 1] = name
+        else
+            found = found + 1
+            local here, there = read_file(to), read_file(from)
+            if not here or not there then return finish("could not read its saves (is the game running?)") end
+            local time_here, time_steam = modified(to), modified(from)
+            if here ~= there and not (place.keeps_local and here:gsub("%s+", "") == there:gsub("%s+", "")) then
+                if not time_here or not time_steam then return finish("could not tell which save is newer") end
+                different[#different + 1] = name
+                newest_here, newest_steam = math.max(newest_here, time_here), math.max(newest_steam, time_steam)
+            end
+        end
+    end
+    if #different > 0 and given and choice ~= "keep" and choice ~= "steam" then
+        answer.localNewer = newest_here >= newest_steam
+        return finish("a different save is already in its local folder", "conflict")
+    end
+    if given and choice == "keep" then return finish() end
+    if #different > 0 and not given and newest_here >= newest_steam then
+        answer.kept, different, missing = true, {}, {}
+    end
+    if #missing == 0 and #different == 0 and not place.finish then return finish() end
+    if not fs.exists(target) then
+        if given and choice ~= "create" then return finish("that folder doesn't exist", "create") end
+    elseif found == 0 and choice ~= "copy" and given then
+        local ok, entries = pcall(fs.list, target)
+        for _, entry in ipairs(ok and type(entries) == "table" and entries or {}) do
+            local name = tostring(entry.name or "")
+            if entry.is_file and not name:lower():match("%.log$") then
+                answer.example, answer.expected = name, files[1]
+                return finish("the files there have other names than its saves", "names")
+            end
+        end
+    end
+    if not request.copy then return finish("its saves have to be copied first") end
+
+    local made, replaced = {}, {}
+    local function undo()
+        for _, path in ipairs(made) do os.remove(path) end
+        for path, content in pairs(replaced) do write_file(path, content) end
+    end
+    local function put(path, content)
+        pcall(fs.create_directories, path:match("^(.*)\\[^\\]+$"))
+        write_file(path, content)
+        return read_file(path) == content
+    end
+    if #different > 0 then
+        local kept = fs.join(DATA_DIR, "save-backups", id .. "-" .. os.date("%Y%m%d-%H%M%S")):gsub("/", "\\")
+        for _, name in ipairs(different) do
+            local content = read_file(local_path(name))
+            if not content or not put(kept .. "\\" .. name, content) then return finish("could not back up the save that is there, so nothing was changed") end
+        end
+        answer.backup = kept
+        for _, name in ipairs(different) do
+            local to = local_path(name)
+            local content = read_file(remote .. "\\" .. name)
+            replaced[to] = read_file(to)
+            if not content or not replaced[to] or not put(to, content) then undo() return finish("could not copy its saves") end
+        end
+    end
+    for _, name in ipairs(missing) do
+        local to = local_path(name)
+        local content = read_file(remote .. "\\" .. name)
+        if not content or fs.exists(to) then undo() return finish("could not copy its saves") end
+        made[#made + 1] = to
+        if not put(to, content) then undo() return finish("could not copy its saves") end
+    end
+    if place.finish then
+        local why = place.finish(paths)
+        if why then undo() return finish(why) end
+    end
+    answer.copied = #missing + #different
+    logger:info("Steam Cloud: copied " .. answer.copied .. " save file(s) of " .. id .. " to " .. target)
+    return finish()
+end
+
 function RemoveFromLuaTools(payload)
     local request = decode(payload)
     local appid = request and tonumber(request.appid)

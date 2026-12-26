@@ -66,6 +66,82 @@ function mountSettings(root) {
   const achievements = el(doc, "input", { type: "checkbox" });
   const offline = el(doc, "input", { type: "checkbox" });
   const cloudOffNew = el(doc, "input", { type: "checkbox" });
+  const cloudStatus = el(doc, "span.ltt-s-status");
+  const cloudLeft = el(doc, "div.ltt-s-saves"); // the games left on, each with a box for its save folder
+  const cloudButton = el(doc, "button.ltt-s-btn", { type: "button", textContent: "Turn off for my LuaTools games", onclick: cloudNow });
+  // runs right away (no Save); library.js cloudOffExisting does the work
+  async function cloudNow() {
+    const say = (text, kind) => { cloudStatus.textContent = text; cloudStatus.dataset.kind = kind || ""; };
+    cloudButton.disabled = true;
+    say("Checking…");
+    try {
+      const r = await cloudOffExisting((done, total) => say(`Checking… ${done} of ${total}`));
+      if (!r.total) { say("No LuaTools games found."); return; }
+      const parts = [`Turned off for ${r.off}`];
+      if (r.already) parts.push(`already off for ${r.already}`);
+      if (r.copied) parts.push(`saves copied for ${r.copied}`);
+      if (r.left.length) parts.push(`left on for ${r.left.length}`);
+      say(parts.join(", ") + ".", "ok");
+      showCloudLeft(r.left, r.moved);
+    } catch (e) { say("Could not finish: " + (e?.message || e), "err"); } finally { cloudButton.disabled = false; }
+  }
+  // left: library.js cloudLeftOn / cloudOffExisting. A game whose saves are the reason (check) gets a box for its save folder;
+  // others (running, no answer) are only named.
+  // moved: games whose local folder had saves of its own or got Steam's, to say what was done with them.
+  function showCloudLeft(left, moved = []) {
+    cloudLeft.replaceChildren();
+    if (moved.length) {
+      cloudLeft.append(el(doc, "p.ltt-s-hint", { textContent: "Saves handled. Start these games and check your progress." }));
+      moved.forEach(({ name: title, check }) => cloudLeft.append(el(doc, "div.ltt-s-save", {}, el(doc, "b", { textContent: title }), el(doc, "span.ltt-s-status", {
+        textContent: `${check.kept ? "Kept the save already there, it is newer than Steam's" : check.copied ? `Copied ${check.copied} save file${check.copied === 1 ? "" : "s"} from Steam` : "The same save was already there"}: ${check.folder}${check.backup ? `. The older save is in ${check.backup}` : ""}`,
+      }))));
+    }
+    if (!left.length) return;
+    cloudLeft.append(el(doc, "p.ltt-s-hint", { textContent: "Steam Cloud is still on for these games. Paste the folder where the game saves without Steam Cloud and press Submit: the plugin copies the saves there and turns cloud off. %LOCALAPPDATA%, %APPDATA% and %USERPROFILE% work. pcgamingwiki.com lists the save folders of many games." }));
+    left.forEach((game) => cloudLeft.append(cloudRow(game)));
+  }
+  function cloudRow(game) {
+    const note = el(doc, "span.ltt-s-status", { textContent: "Left on: " + game.reason + "." });
+    const say = (text, kind) => { note.textContent = text; note.dataset.kind = kind || ""; };
+    const row = el(doc, "div.ltt-s-save", {}, el(doc, "b", { textContent: game.name }));
+    if (!game.check) { row.append(note); return row; }
+    const input = el(doc, "input.ltt-s-input", { type: "text", spellcheck: false, placeholder: "%LOCALAPPDATA%\\Game\\Saved\\SaveGames", value: game.check.folder || "", "aria-label": "Save folder of " + game.name });
+    const choices = el(doc, "div.ltt-s-buttons");
+    const submit = el(doc, "button.ltt-s-btn", { type: "button", textContent: "Submit", onclick: () => send() });
+    const anyway = el(doc, "button.ltt-s-btn", { type: "button", textContent: "Turn off anyway", onclick: () => send("anyway") });
+    const CHOICES = { create: [["create", "Create it and copy"]], names: [["copy", "Copy anyway"], ["keep", "Copy nothing, turn cloud off"]], conflict: [["keep", "Keep the save that's there"], ["steam", "Use Steam's save"]] };
+    const question = (check) => ({
+      create: "That folder doesn't exist. Check it for typos, or create it.",
+      names: `This may be the wrong folder: it has files like "${check.example}", but this game's saves have names like "${check.expected}".`,
+      conflict: `A different save is already there${check.localNewer ? ", and it is newer than Steam's" : ", older than Steam's"}. Which one should the game use?${check.localNewer ? "" : " A replaced save is backed up first."}`,
+    })[check.ask];
+    async function send(choice) {
+      if (submit.disabled) return;
+      const folder = input.value.trim();
+      if (!folder && choice !== "anyway") { say("Paste the game's save folder first.", "err"); return; }
+      submit.disabled = anyway.disabled = input.disabled = true;
+      choices.replaceChildren();
+      say("Working…");
+      let done = false;
+      try {
+        const r = await cloudUseFolder(game.id, folder, choice);
+        const check = r.check || {};
+        done = r.result === "off" || r.result === "already";
+        if (r.result === "already") say("Steam Cloud is already off for this game. Nothing was copied.");
+        else if (done && choice === "anyway") say("Steam Cloud is off. No save was touched. Start the game: if your progress is missing, close it and turn cloud back on in its Properties.", "ok");
+        else if (done) say(`Steam Cloud is off. ${r.copied ? `Copied ${r.copied} save file${r.copied === 1 ? "" : "s"}` : "Nothing had to be copied"}.${check.backup ? ` The old save is in ${check.backup}.` : ""} Start the game and check your progress; turning cloud back on in its Properties brings Steam's save back.`, "ok");
+        else if (check.ask) {
+          say(question(check), "err");
+          choices.append(...CHOICES[check.ask].map(([value, label]) => el(doc, "button.ltt-s-btn", { type: "button", textContent: label, onclick: () => send(value) })));
+        } else say("Not changed: " + (r.reason || "something went wrong"), "err");
+      } catch (e) { say("Not changed: " + (e?.message || e), "err"); }
+      if (!done) submit.disabled = anyway.disabled = input.disabled = false;
+    }
+    input.addEventListener("input", () => choices.replaceChildren()); // an answer is about the folder it was asked for
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
+    row.append(el(doc, "div.ltt-s-buttons", {}, input, submit, anyway), note, choices);
+    return row;
+  }
   const hideAddedPopup = el(doc, "input", { type: "checkbox" });
   const syncOverlay = () => {
     overlay.disabled = !buildExperimental.checked;
@@ -197,8 +273,12 @@ function mountSettings(root) {
       el(doc, "label", { style: "display: flex; gap: 10px; align-items: center; margin-top: 12px;" }, outlineWidthInput, el(doc, "span", { textContent: "Outline thickness (1 to 6 px)" }))),
     el(doc, "section.ltt-s-section", {},
       el(doc, "h2", { textContent: "Steam Cloud" }),
-      el(doc, "p.ltt-s-hint", { textContent: "LuaTools games have no Steam Cloud license, so Steam shows cloud sync errors on them. Some games also save in a different place while Steam Cloud is off, so turning it off for a game that already has progress can hide that progress. This only touches games added from now on." }),
-      el(doc, "div.ltt-s-checks", {}, check(cloudOffNew, "Turn off Steam Cloud for newly added games", "Once per game, the first time the plugin sees it. Games already in your library are never changed, and you can turn it back on in the game's Properties."))),
+      el(doc, "p.ltt-s-hint", { textContent: "LuaTools games have no Steam Cloud license, so Steam shows cloud sync errors on them. Most games save in a normal folder, where turning cloud off changes nothing. Some save only in Steam's own folder: the plugin looks for the game's local folder and copies the saves there, or leaves cloud on when it can't find it. If a different save is already there, the newer one is used and a replaced save is backed up." }),
+      el(doc, "div.ltt-s-checks", {},
+        check(cloudOffNew, "Turn off Steam Cloud for newly added games", "Once per game, a few seconds after it's added. You can turn it back on in the game's Properties.")),
+      el(doc, "p.ltt-s-hint", { style: "margin-top: 12px;", textContent: "For the LuaTools games you already have, use the button. It starts right away, and the games it can't do are listed below it." }),
+      el(doc, "div.ltt-s-buttons", {}, cloudButton, cloudStatus),
+      cloudLeft),
     el(doc, "section.ltt-s-section", {},
       el(doc, "h2", { textContent: "Store pages" }),
       el(doc, "div.ltt-s-checks", {}, check(hideAddedPopup, "Hide LuaTools' \"Added Games\" popup", "The list of recently added games that LuaTools shows on the store after Steam restarts."))),
@@ -292,6 +372,7 @@ function mountSettings(root) {
     const r = await callBackend("GetSettings");
     if (!alive) return;
     if (!r.success) { setStatus(r.error || "Could not load the settings.", "err"); return; }
+    cloudLeftOn().then((left) => { if (alive && !cloudButton.disabled) showCloudLeft(left); }).catch(() => {});
     const id = r.identity || {};
     name.value = id.name || "";
     steamid.value = id.steamid || "";

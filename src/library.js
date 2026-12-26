@@ -86,16 +86,21 @@ async function loadStplugin() {
 }
 
 // Option cloudOffNew: Steam Cloud is turned off ONCE for each LuaTools game the plugin sees for the first time (they have no
-// cloud license, so Steam only shows sync errors). Games already known are never touched: some games save in another place
-// while cloud is off (Trees Hate You: Steam\userdata\<id>\<appid>\remote with cloud on, LocalLow with it off), so turning it
-// off on a game with progress hides that progress. "Seen" ids live in localStorage; while the option is off every game
-// counts as seen, so only games added after it is turned on are changed.
+// cloud license, so Steam only shows sync errors). "Seen" ids live in localStorage; while the option is off every game
+// counts as seen, so only games added after it is turned on are changed. The games already there are done by the settings
+// page's button (cloudOffExisting).
+// Some games save in another place while cloud is off (Trees Hate You: Steam\userdata\<id>\<appid>\remote with cloud on, LocalLow
+// with it off), so turning it off would hide their progress. The backend's CloudCheck decides: safe when nothing is in "remote"
+// (games that save in a normal folder, or were never played), or when the saves are (or were just copied) in the local folder.
+// Otherwise cloud stays on.
 // Cloud goes back ON (cloudOffByUs, only games this plugin turned off) when the game stops being a LuaTools game: removed from
 // LuaTools, or trimmed to DLC only (Lua DLC), where the game itself is your own. The list is read every 2 s, and a game must stay
 // new for CLOUD_WAIT.on / gone for CLOUD_WAIT.back before it is changed, so a half-written .lua or a failed read changes nothing.
 let cloudOffNew = false, cloudOptionsLoaded = false;
 const CLOUD_SEEN_KEY = "luatools-tools.cloudSeen";
 const CLOUD_OFF_KEY = "luatools-tools.cloudOffByUs";
+const CLOUD_PLAYED_KEY = "luatools-tools.cloudPlayed"; // played while cloud was off: may have saves only the local folder has
+const CLOUD_TIME_KEY = "luatools-tools.cloudOffAt."; // + appid: when it was turned off (seconds)
 const CLOUD_WAIT = { on: 1500, back: 10000 };
 const cloudPending = new Map(); // "on:<appid>" / "back:<appid>" -> when it was first noticed
 const cloudBusy = new Set(); // appids being changed right now
@@ -121,39 +126,132 @@ async function cloudSet(id, enabled) {
   }
   return (await freshDetails(id))?.bCloudEnabledForApp === enabled;
 }
-async function cloudTurnOff(id) {
+const cloudRunning = (id) => !!window.SteamUIStore?.RunningApps?.some?.((a) => Number(a?.appid) === id);
+function cloudCheck(id, copy, extra) {
+  let account = 0;
+  try { account = Number(BigInt(window.App.m_CurrentUser.strSteamID) & 0xffffffffn); } catch (e) { /* not signed in yet */ }
+  const title = window.appStore?.GetAppOverviewByAppID?.(id)?.display_name || "";
+  return callBackend("CloudCheck", { appid: id, account, copy, title, ...extra });
+}
+// extra: { folder, choice } from the settings page (backend CloudCheck).
+// Answer: { result: "off" | "already" | "left" | "failed" | "later", reason, copied, check }
+async function cloudTurnOff(id, extra) {
   cloudBusy.add(id);
   try {
+    if (cloudRunning(id)) return { result: "later", reason: "it is running" }; // it may be writing its save: a later pass does it
     const before = await freshDetails(id);
-    if (!before) return; // no details yet: the next pass tries again
+    if (!before) return { result: "later", reason: "Steam gave no answer" }; // the next pass tries again
+    let answer = { result: "already" };
     if (before.bCloudEnabledForApp === true) {
-      cloudMark(CLOUD_OFF_KEY, id, true);
-      if (!(await cloudSet(id, false))) console.warn("[LuaTools Tools] could not turn off Steam Cloud for", id);
+      // anyway: the user wants to try it. No save is copied or changed, and cloud on again brings Steam's back.
+      const check = extra?.anyway ? { success: true, safe: true, kind: "api", copied: 0 } : await cloudCheck(id, true, { install: before.strInstallFolder || "", ...extra });
+      if (!check?.success) return { result: "later", reason: check?.error || "no answer" };
+      if (check.safe) {
+        try { localStorage.setItem(CLOUD_TIME_KEY + id, String(Math.floor(Date.now() / 1000))); } catch (e) { /* ignore */ }
+        cloudMark(CLOUD_PLAYED_KEY, id, false);
+        cloudMark(CLOUD_OFF_KEY, id, true);
+        const off = await cloudSet(id, false);
+        answer = { result: off ? "off" : "failed", reason: off ? "" : "Steam didn't change it", copied: check.copied, check };
+        if (!off) console.warn("[LuaTools Tools] could not turn off Steam Cloud for", id);
+        else console.log(`[LuaTools Tools] Steam Cloud off for ${id} (${check.kind}${check.copied ? `, ${check.copied} save files copied` : ""})`);
+      } else {
+        answer = { result: "left", reason: check.reason, check };
+        console.log(`[LuaTools Tools] Steam Cloud left on for ${id}: ${check.reason}`);
+      }
     }
     cloudMark(CLOUD_SEEN_KEY, id, true);
     cloudPending.delete("on:" + id);
-  } catch (e) { console.warn("[LuaTools Tools] could not turn off Steam Cloud for", id, e); } finally { cloudBusy.delete(id); }
+    return answer;
+  } catch (e) {
+    console.warn("[LuaTools Tools] could not turn off Steam Cloud for", id, e);
+    return { result: "failed", reason: String(e?.message || e) };
+  } finally { cloudBusy.delete(id); }
 }
 async function cloudTurnBackOn(id) {
   cloudBusy.add(id);
   try {
-    if (await cloudSet(id, true)) {
-      cloudMark(CLOUD_OFF_KEY, id, false);
+    // a game that saves through Steam and was played since: its new saves are in its local folder, and cloud on would hide them
+    let leaveOff = false;
+    if (cloudRead(CLOUD_PLAYED_KEY).has(id)) {
+      const check = await cloudCheck(id, false);
+      if (!check?.success) return;
+      leaveOff = check.kind !== "auto" && check.kind !== "none";
+      if (leaveOff) console.log(`[LuaTools Tools] Steam Cloud stays off for ${id}: it was played with cloud off`);
+    }
+    if (leaveOff || await cloudSet(id, true)) {
+      [CLOUD_OFF_KEY, CLOUD_PLAYED_KEY].forEach((key) => cloudMark(key, id, false));
       cloudMark(CLOUD_SEEN_KEY, id, false); // added again later: treated as a new game
+      localStorage.removeItem(CLOUD_TIME_KEY + id);
     }
   } catch (e) { console.warn("[LuaTools Tools] could not turn Steam Cloud back on for", id, e); } finally {
     cloudPending.delete("back:" + id); // when it failed, try again after another wait
     cloudBusy.delete(id);
   }
 }
+
+// The settings page's button: every LuaTools game in the library, three at a time. onProgress(done, total) after each one.
+// Answer: { total, off, already, copied, moved: [{ name, check }], left: [{ id, name, reason, check }] } (left: cloud is still on)
+let cloudAllRunning = null;
+function cloudOffExisting(onProgress) {
+  cloudAllRunning ||= (async () => {
+    const overview = (id) => window.appStore?.GetAppOverviewByAppID?.(id);
+    const ids = [...stplugin].filter((id) => overview(id));
+    const sum = { total: ids.length, off: 0, already: 0, copied: 0, moved: [], left: [] };
+    const queue = [...ids];
+    let done = 0;
+    const worker = async () => {
+      while (queue.length) {
+        const id = queue.shift();
+        const r = cloudBusy.has(id) || luaAdding.has(id) ? { result: "later", reason: "it is being changed right now" } : await cloudTurnOff(id);
+        if (r.result === "off") { sum.off++; if (r.copied) sum.copied++; if (r.copied || r.check?.kept || r.check?.found) sum.moved.push({ name: overview(id)?.display_name || String(id), check: r.check }); }
+        else if (r.result === "already") sum.already++;
+        else sum.left.push({ id, check: r.check, name: overview(id)?.display_name || String(id), reason: r.reason });
+        onProgress?.(++done, ids.length);
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    sum.left.sort((a, b) => a.name.localeCompare(b.name));
+    return sum;
+  })().finally(() => { cloudAllRunning = null; });
+  return cloudAllRunning;
+}
+
+// The LuaTools games whose saves keep cloud on (same shape as "left" above). Only looks, changes nothing.
+async function cloudLeftOn() {
+  const left = [];
+  for (const id of [...stplugin]) {
+    const app = window.appStore?.GetAppOverviewByAppID?.(id);
+    let check = app && await cloudCheck(id, false);
+    const cannot = () => check?.success && !check.safe && check.reason !== "its saves have to be copied first";
+    if (!cannot()) continue;
+    const details = await freshDetails(id);
+    if (details?.bCloudEnabledForApp !== true) continue; // already off
+    if (details.strInstallFolder) check = await cloudCheck(id, false, { install: details.strInstallFolder });
+    if (!cannot()) continue; // the button can do it
+    left.push({ id, name: app.display_name || String(id), reason: check.reason, check });
+  }
+  return left.sort((a, b) => a.name.localeCompare(b.name));
+}
+// one game with the save folder typed on the settings page; answer as cloudTurnOff
+async function cloudUseFolder(id, folder, choice) {
+  if (cloudBusy.has(id)) return { result: "later", reason: "it is being changed right now" };
+  return cloudTurnOff(id, choice === "anyway" ? { anyway: true } : { folder, choice });
+}
+
 function cloudOffPass() {
   if (!stpluginLoaded || !cloudOptionsLoaded) return;
   const first = localStorage.getItem(CLOUD_SEEN_KEY) === null;
   if (first && cloudOffNew && !stplugin.size) return; // a failed first read would make every existing game look new later
   const seen = cloudRead(CLOUD_SEEN_KEY);
+  const played = cloudRead(CLOUD_PLAYED_KEY);
   // 1. games this plugin turned cloud off for that are no longer LuaTools games (an empty list is more likely a failed read)
   cloudRead(CLOUD_OFF_KEY).forEach((id) => {
-    if (stplugin.has(id)) { cloudPending.delete("back:" + id); return; }
+    if (stplugin.has(id)) {
+      cloudPending.delete("back:" + id);
+      const last = window.appStore?.GetAppOverviewByAppID?.(id)?.rt_last_time_played || 0;
+      if (!played.has(id) && last > Number(localStorage.getItem(CLOUD_TIME_KEY + id) || 0)) cloudMark(CLOUD_PLAYED_KEY, id, true);
+      return;
+    }
     if (cloudBusy.has(id) || !cloudWaited("back:" + id, stplugin.size ? CLOUD_WAIT.back : 60000)) return;
     cloudTurnBackOn(id);
   });
