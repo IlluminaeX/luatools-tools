@@ -544,6 +544,22 @@ function LuaToolsAppIds()
     return json.encode({ ids = ids, dlcOnly = dlc_only })
 end
 
+-- Whether Steam has the game on a drive (an appmanifest in any library folder), for the store page's Play Now button.
+-- Payload: { appid }. Answer: { success, installed }
+function IsInstalled(payload)
+    local request = decode(payload)
+    local appid = request and tonumber(request.appid)
+    if not appid or appid <= 0 or appid % 1 ~= 0 then return json.encode({ success = false, error = "Unknown app id." }) end
+    local name = string.format("appmanifest_%d.acf", appid)
+    if exists(fs.join(STEAM_DIR, "steamapps", name)) then return json.encode({ success = true, installed = true }) end
+    local folders = read_file(fs.join(STEAM_DIR, "steamapps", "libraryfolders.vdf"))
+    if not folders then return json.encode({ success = false, error = "Steam's list of library folders could not be read." }) end
+    for path in folders:gmatch('"path"%s+"([^"]+)"') do
+        if exists(fs.join((path:gsub("\\\\", "\\")), "steamapps", name)) then return json.encode({ success = true, installed = true }) end
+    end
+    return json.encode({ success = true, installed = false })
+end
+
 -- DLC ONLY for games you own. Payload: { appid, action = "status" | "on" | "off" }
 --  status: { success, hasLua, dlcOnly, backup }
 --  on    : full .lua -> dlc-only\<appid>.lua, stplug-in\<appid>.lua rewritten with the DLC lines only. { success, kept, dropped }

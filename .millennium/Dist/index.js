@@ -2020,7 +2020,7 @@ function startLibrary(win) {
 // Where Steam's pieces are found: the card component and the contexts come from the React fiber of one of Steam's own cards.
 // look of the game page row in Big Picture: bigger than the desktop buttons, and the controller's focus looks like hover
 const BIGPICTURE_CSS = `
-.SharedLibrary[data-ltt-replaced] { display: none !important; }
+html[data-ltt-bp-lua] .SharedLibrary { display: none !important; }
 .ltt-bp-row { display: flex; flex-direction: column; gap: 10px; padding: 6px 0 0 0; box-sizing: border-box; }
 .ltt-bp-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .ltt-bp-row .ltt-pill { min-width: 0; font-size: 14px; line-height: 20px; padding: 5px 18px; }
@@ -2286,7 +2286,7 @@ function startBigPicture(win) {
     gHost?.remove();
     gHost = null;
     gLatest = null;
-    doc.querySelectorAll("[data-ltt-replaced]").forEach((e) => e.removeAttribute("data-ltt-replaced"));
+    doc.documentElement.removeAttribute("data-ltt-bp-lua");
   }
 
   function gamePass() {
@@ -2295,9 +2295,8 @@ function startBigPicture(win) {
       const actionRow = findActionRow();
       const details = actionRow && detailsOf(actionRow);
       const nonSteam = !!details && (details.unAppID >= 2147483648 || window.appStore?.GetAppOverviewByAppID?.(details.unAppID)?.app_type === 1073741824);
-      if (!details || !(details.unAppID > 0) || nonSteam) { if (gHost) gameUnmount(); return; }
+      if (!details || !(details.unAppID > 0) || nonSteam) { gameUnmount(); return; }
       const appid = String(details.unAppID), lt = isLuaTools(details);
-      doc.querySelectorAll(S(".SharedLibrary")).forEach((e) => { if (e.hasAttribute("data-ltt-replaced") !== lt) e.toggleAttribute("data-ltt-replaced", lt); });
       const folder = details.strInstallFolder || "";
       const overview = window.appStore?.GetAppOverviewByAppID?.(Number(appid));
       if (folder && (!overview || overview.installed)) {
@@ -2309,6 +2308,8 @@ function startBigPicture(win) {
       if (!group || !window.MILLENNIUM_API?.Focusable || !window.SP_REACTDOM?.createRoot) return;
       if (gHost && (!gHost.isConnected || gHost.parentElement !== actionRow.parentElement || gLatest?.appid !== appid)) gameUnmount();
       gLatest = { appid, lt, details, box: actionRow, group };
+      // hides Steam's "From your Steam Family library" row. On the page, not on the row: Steam draws that row later or again
+      doc.documentElement.toggleAttribute("data-ltt-bp-lua", lt);
       if (!gHost) {
         gHost = doc.createElement("div");
         gHost.setAttribute("data-ltt-bp-game", "");
@@ -2361,7 +2362,7 @@ function startBigPicture(win) {
     if (!doc.body || !doc.head) return setTimeout(start, 300);
     gStyle = doc.createElement("style");
     gStyle.id = "luatools-tools-bp-style";
-    gStyle.textContent = S(LIBRARY_CSS) + BIGPICTURE_CSS;
+    gStyle.textContent = S(LIBRARY_CSS + BIGPICTURE_CSS);
     doc.getElementById("luatools-tools-bp-style")?.remove();
     doc.head.appendChild(gStyle);
     observer = new win.MutationObserver(() => {

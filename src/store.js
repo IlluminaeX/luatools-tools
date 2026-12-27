@@ -2,7 +2,7 @@
 // Steam shows its own "in your library / Play Now" box only for games you bought, so a game added through LuaTools
 // still shows the purchase boxes. When LuaTools says the game is added, a box like Steam's owned one goes above them:
 // an "IN LIBRARY" flag, "Added to your library with LuaTools", and a Play Now button that installs the game first if
-// needed and then starts it (steam://run/<appid>).
+// needed (steam://install/<appid>) or starts it (steam://run/<appid>).
 //
 // Detection, in order:
 //  1. LuaTools' own store-page script sets window.__LuaToolsGameAdded = true once it has checked the game;
@@ -130,7 +130,26 @@ function startStore() {
     btnWrap.className = "game_area_already_owned_btn";
     const btn = document.createElement("a");
     btn.className = "btnv6_lightblue_blue btnv6_border_2px btn_medium";
-    btn.href = "steam://run/" + appid; // installs first when the game isn't installed, then starts it
+    btn.href = "steam://run/" + appid;
+    // steam://run tries to start the game first: for a LuaTools game Steam then waits about 5 s for an ownership ticket it
+    // never gets, and only after that opens the install popup. steam://install opens the popup right away, so it is used when
+    // the game isn't installed. No clear answer from the backend within 1 s: steam://run, as before.
+    btn.addEventListener("click", async (e) => {
+      e.preventDefault();
+      if (btn.dataset.busy) return;
+      btn.dataset.busy = "1";
+      let action = "run";
+      try {
+        const raw = await Promise.race([
+          window.Millennium.callServerMethod("luatools-tools", "IsInstalled", { payload: JSON.stringify({ appid }) }),
+          new Promise((resolve) => setTimeout(resolve, 1000, null)),
+        ]);
+        const answer = typeof raw === "string" ? JSON.parse(raw) : raw;
+        if (answer?.success === true && answer.installed === false) action = "install";
+      } catch (err) { /* no answer: steam://run */ }
+      delete btn.dataset.busy;
+      window.location.href = "steam://" + action + "/" + appid;
+    });
     const label = document.createElement("span");
     label.textContent = "Play Now";
     btn.appendChild(label);
